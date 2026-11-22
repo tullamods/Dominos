@@ -902,6 +902,15 @@ function Frame:ForAnchored(method, ...)
     end
 end
 
+function Frame:SaveDockedPositions()
+    for _, frame in pairs(active) do
+        if frame:IsAnchoredToFrame(self) then
+            frame:SaveRelativePosition()
+            frame:SaveDockedPositions()
+        end
+    end
+end
+
 function Frame:IfAnchored(method, ...)
     for _, frame in pairs(active) do
         if frame:IsAnchoredToFrame(self) then

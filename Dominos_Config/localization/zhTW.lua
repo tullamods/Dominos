@@ -72,3 +72,13 @@ L.Width = '寬度'
 L.Height = '高度'
 L.Font = '字體'
 L.Texture = '材質'
+
+-- config mode
+L.ConfigMode = '快捷列配置模式'
+L.ConfigModeHelp = '<拖曳> 任何條列移動位置  <右鍵> 進行設定。  <中鍵> 或 <Shift+右鍵> 切換顯示/隱藏'
+L.HideBar = '<中鍵 或 Shift+右鍵> 隱藏'
+L.KeyboardMovementTip = "使用移動按鍵來調整位置。"
+L.SetAlpha = '<滑鼠滾輪> 設定透明度 (|cffffffff%d|r)'
+L.ShowBar = '<中鍵 或 Shift+右鍵> 顯示'
+L.ShowConfig = '<右鍵> 進行設定'
+L.Shown = "已顯示"

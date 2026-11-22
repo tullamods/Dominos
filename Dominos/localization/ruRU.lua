@@ -45,19 +45,9 @@ L.ListDesc = 'Отображает все профили'
 L.AvailableProfiles = 'Доступные профили'
 L.PrintVersionDesc = 'Сообщает текущую версию'
 
---dragFrame tooltips
-L.ShowConfig = '<ПКМ> для конфигурирования'
-L.HideBar = '<СКМ или Shift-ПКМ> для скрытия'
-L.ShowBar = '<СКП или Shift-ПКМ> для показа'
-L.SetAlpha = '<КолесоМыши> для установки прозрачности (|cffffffff%d|r)'
-
 --minimap button stuff
 L.ConfigEnterTip = '<ЛКМ> для режима конфигурирования'
 L.ConfigExitTip = '<ЛКМ> для выхода из режима конфигурирования'
 L.BindingEnterTip = '<Shift ЛКМ> для режима назначения горячих клавиш'
 L.BindingExitTip = '<Shift ЛКМ> для выхода из режима назначения горячих клавиш'
 L.ShowOptionsTip = '<ПКМ> для открытия опций'
-
---helper dialog stuff
-L.ConfigMode = 'Режим конфигурирования'
-L.ConfigModeHelp = '<Схватите> любую панель для перемещения.  <ПКМ> для настройки.  <СКМ> или <Shift-ЛКМ> для изменения видимости'

@@ -4,7 +4,7 @@
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
-local L = LibStub("AceLocale-3.0"):GetLocale(Addon:GetParent():GetName())
+local L = Addon:GetLocale()
 
 local GRID_SIZE_MINIMUM = 1
 local GRID_SIZE_MAXIMUM = 128

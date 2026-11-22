@@ -143,6 +143,21 @@ L.Targeting = _G.BINDING_HEADER_TARGETING
 L.ActionBook = "Action Book"
 L.ShowWithSpellbook = "Show with Spellbook"
 
+-- config mode
+L.AlignmentGridSize = "Grid Density"
+L.AlignmentGridSizeTooltip = "How many grid lines are drawn across the screen. Higher values make a finer grid for bars to snap to."
+L.ConfigMode = 'Configuration Mode'
+L.ConfigModeHelp = 'Drag any bar to move it. Right click or Shift click to configure. Middle click or Shift right click to toggle visibility.'
+L.Hidden = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_HIDDEN
+L.HideBar = 'Middle click or Shift right click to hide'
+L.KeyboardMovementTip = 'Use movement keys to adjust position'
+L.SetAlpha = 'Mouse wheel to set opacity (|cffffffff%d|r)'
+L.ShowAlignmentGrid = HUD_EDIT_MODE_SHOW_GRID
+L.ShowBar = 'Middle click or Shift right click to show'
+L.ShowConfig = 'Right click or Shift click to configure'
+L.Shown = "Shown"
+L.Undocked = 'Undocked'
+
 -- paging states
 L.State_DRAGONRIDING = _G.GENERIC_TRAIT_FRAME_DRAGONRIDING_TITLE
 L.State_HARM = "Harm"

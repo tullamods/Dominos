@@ -61,3 +61,11 @@ L.Width = '너비'
 L.Height = '높이'
 L.Font = '글꼴'
 L.Texture = '무늬'
+
+-- config mode
+L.ConfigMode = '설정 모드'
+L.ConfigModeHelp = '<끌기> 바 이동.  <오른쪽-클릭> 설정.  <가운데-클릭> 또는 <Shift-오른쪽-클릭> 표시 전환'
+L.HideBar = '숨기기: <가운데-클릭 혹은 Shift+오른쪽-클릭>'
+L.SetAlpha = '투명도 설정(|cffffffff%d|r): <마우스휠>'
+L.ShowBar = '표시: <가운데-클릭 혹은 Shift+오른쪽-클릭>'
+L.ShowConfig = '설정: <오른쪽-클릭>'

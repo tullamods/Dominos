@@ -72,3 +72,13 @@ L.Width = '宽'
 L.Height = '高'
 L.Font = '字体'
 L.Texture = '材质'
+
+-- config mode
+L.ConfigMode = '设置模式'
+L.ConfigModeHelp = '<拖动> 移动技能条(按住Alt键可以不粘附)。\n<右键> 进入设置。\n<中键> 或 <Shift+右键> 设置是否显示。'
+L.HideBar = '<中键或者Shift+右键> 隐藏'
+L.KeyboardMovementTip = "使用方向键调整位置。"
+L.SetAlpha = '<滚轮> 设置透明度 (|cffffffff%d|r)'
+L.ShowBar = '<中键或者Shift+右键> 显示'
+L.ShowConfig = '<右键> 设置'
+L.Shown = "显示"

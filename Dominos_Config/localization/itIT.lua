@@ -57,3 +57,11 @@ L.Width = 'Larghezza'
 L.Height = 'Altezza'
 L.Font = 'Carattere'
 L.Texture = 'Motivo'
+
+-- config mode
+L.ConfigMode = 'Modalità Configurazione'
+L.ConfigModeHelp = '<Trascina> qualsiasi barra per muoverla, <Clic Destro> per configurare e <Clic Centrale> o <Shift+Clic Destro> per cambiare la visibilità.'
+L.HideBar = '<Clic Centrale o Shift+Clic Destro> per nascondere.'
+L.SetAlpha = "<Rotella del mouse> per impostare l'opacità (|cffffffff%d|r)"
+L.ShowBar = '<Clic Centrale o Shift+Clic Destro> per mostrare.'
+L.ShowConfig = '<Clic Destro> per configurare.'

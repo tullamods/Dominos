@@ -6,7 +6,7 @@
 --------------------------------------------------------------------------------
 
 local AddonName, Addon = ...
-local L = LibStub('AceLocale-3.0'):GetLocale(Addon:GetParent():GetName())
+local L = Addon:GetLocale()
 
 local DragFrame = {}
 
@@ -159,7 +159,6 @@ function DragFrame:OnLoad(parent)
     self.frame:EnableKeyboard(false)
     self.frame:Hide()
     self.frame:RegisterForClicks('AnyUp')
-    self.frame:RegisterForDrag('LeftButton')
     self.frame:SetFrameStrata('DIALOG')
     self.frame:SetHighlightFontObject(DragFrameLabelHighlightFont)
     self.frame:SetNormalFontObject(DragFrameLabelFont)
@@ -289,6 +288,10 @@ end
 
 function DragFrame:OnMouseDown(button)
     if button == 'LeftButton' and not IsModifierKeyDown() then
+        -- to tell a click from a move when the button comes back up
+        self.startLeft = self.owner:GetLeft()
+        self.startBottom = self.owner:GetBottom()
+
         self:SetMoving(true)
     end
 end
@@ -311,11 +314,34 @@ function DragFrame:OnMovingChanged(isMoving)
 
     if isMoving then
         owner:StartMoving()
-    else
-        owner:StopMovingOrSizing()
-        owner:Stick()
-        owner:UpdateWatched()
+        return
     end
+
+    owner:StopMovingOrSizing()
+
+    -- a click that didn't move shouldn't snap or dock the bar. stopping
+    -- re-anchors it to its parent though, so put back what it had
+    local moved = owner:GetLeft() ~= self.startLeft or owner:GetBottom() ~= self.startBottom
+
+    if not moved then
+        if not owner:RestoreAnchor() then
+            owner:RestorePosition()
+        end
+
+        return
+    end
+
+    owner:Stick()
+    self:OnOwnerMoved()
+end
+
+-- the one step after any move: drag, nudge
+function DragFrame:OnOwnerMoved()
+    local owner = self.owner
+
+    owner:SaveDockedPositions()
+    owner:UpdateWatched()
+    self:UpdateState()
 end
 
 function DragFrame:OnOwnerChanged(owner)
@@ -529,6 +555,8 @@ function DragFrame:NudgeFrame(dx, dy)
     local x = Clamp(fl + dx, 0, pw - fw)
     local y = Clamp(fb + dy, 0, ph - fh)
 
+    local wasDocked = f:IsAnchored()
+
     -- reposition the frame, and save our position again (so that it is)
     -- stored relative to the nearest screen corner
     f:ClearSavedAnchor()
@@ -537,8 +565,14 @@ function DragFrame:NudgeFrame(dx, dy)
     f:SaveRelativePosition()
     f:RestorePosition()
 
+    self:OnOwnerMoved()
+
     -- report in terms of screen pixels
-    self:ShowTemporaryText(0.5, "(%d, %d)", x * (sh / ph), y * (sh / ph))
+    if wasDocked then
+        self:ShowTemporaryText(0.5, "%s (%d, %d)", L.Undocked, x * (sh / ph), y * (sh / ph))
+    else
+        self:ShowTemporaryText(0.5, "(%d, %d)", x * (sh / ph), y * (sh / ph))
+    end
 end
 
 -- preview

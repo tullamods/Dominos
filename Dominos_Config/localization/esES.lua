@@ -36,3 +36,11 @@ L.ShowMinimapButton = 'Mostrar el botón del minimapa'
 L.Width = 'Largo'
 L.Height = 'Alto'
 L.Texture = 'Textura'
+
+-- config mode
+L.ConfigMode = 'Modo configuración'
+L.ConfigModeHelp = '<Arrastra> cualquier barra para moverla.  <Click Derecho> para configurar.  <Click Central> o <Shift-Click Derecho> para activar o desactivar la visibilidad'
+L.HideBar = '<Click Central o Shift-Click Derecho> para ocultar'
+L.SetAlpha = '<Rueda> para establecer la opacidad (|cffffffff%d|r)'
+L.ShowBar = '<Click Central o Shift-Click Derecho> para mostrar'
+L.ShowConfig = '<Click Derecho> para configurar'

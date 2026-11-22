@@ -43,22 +43,12 @@ L.ListDesc = '모든 프로필을 나열합니다.'
 L.AvailableProfiles = '가능한 프로필'
 L.PrintVersionDesc = '현재 버전을 출력합니다.'
 
---dragFrame tooltips
-L.ShowConfig = '설정: <오른쪽-클릭>'
-L.HideBar = '숨기기: <가운데-클릭 혹은 Shift+오른쪽-클릭>'
-L.ShowBar = '표시: <가운데-클릭 혹은 Shift+오른쪽-클릭>'
-L.SetAlpha = '투명도 설정(|cffffffff%d|r): <마우스휠>'
-
 --minimap button stuff
 L.ConfigEnterTip = '<클릭> 설정 모드 들어가기'
 L.ConfigExitTip = '<클릭> 설정 모드 종료하기'
 L.BindingEnterTip = '<Shift+클릭> 단축키 모드 들어가기'
 L.BindingExitTip = '<Shift+클릭> 단축키 모드 종료하기'
 L.ShowOptionsTip = '<오른쪽-클릭> 옵션 메뉴 표시'
-
---helper dialog stuff
-L.ConfigMode = '설정 모드'
-L.ConfigModeHelp = '<끌기> 바 이동.  <오른쪽-클릭> 설정.  <가운데-클릭> 또는 <Shift-오른쪽-클릭> 표시 전환'
 
 --bar tooltips
 L.TipRollBar = '파티 및 공격대시 아이템 주사위 프레임을 표시합니다.'
