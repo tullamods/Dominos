@@ -259,14 +259,56 @@ end
 -- The frame
 --------------------------------------------------------------------------------
 
-function MenuMixin:Anchor()
-    local frame = self.owner
-    local ratio = UIParent:GetScale() / frame:GetEffectiveScale()
-    local x = frame:GetLeft() / ratio
-    local y = frame:GetTop() / ratio
+-- space between the menu and its bar
+local MENU_GAP = 4
 
+-- beside the bar, so it doesn't cover it: left, right, below, then above,
+-- whichever fits first. if none do, the side with the most room
+function MenuMixin:Anchor()
+    local bar = self.owner
+
+    -- the bar's rect, in UIParent's units like the menu's
+    local ratio = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left = bar:GetLeft() * ratio
+    local right = bar:GetRight() * ratio
+    local top = bar:GetTop() * ratio
+    local bottom = bar:GetBottom() * ratio
+
+    -- sized now, not on the next frame, so it can be measured
+    self:Layout()
+
+    local width = self:GetWidth()
+    local height = self:GetHeight()
+    local screenWidth = UIParent:GetWidth()
+    local screenHeight = UIParent:GetHeight()
+
+    -- along the bar's side, kept on screen
+    local alignedTop = Clamp(top, height, screenHeight)
+    local alignedLeft = Clamp(left, 0, screenWidth - width)
+
+    local sides = {
+        { room = left - MENU_GAP, needed = width, x = left - MENU_GAP - width, y = alignedTop },
+        { room = screenWidth - right - MENU_GAP, needed = width, x = right + MENU_GAP, y = alignedTop },
+        { room = bottom - MENU_GAP, needed = height, x = alignedLeft, y = bottom - MENU_GAP },
+        { room = screenHeight - top - MENU_GAP, needed = height, x = alignedLeft, y = top + MENU_GAP + height }
+    }
+
+    local best = sides[1]
+
+    for _, side in ipairs(sides) do
+        if side.room >= side.needed then
+            best = side
+            break
+        end
+
+        if side.room - side.needed > best.room - best.needed then
+            best = side
+        end
+    end
+
+    -- clamped to the screen, so the fallback side can still overlap the bar
     self:ClearAllPoints()
-    self:SetPoint('TOPRIGHT', UIParent, 'BOTTOMLEFT', x, y)
+    self:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', best.x, best.y)
 end
 
 -- always starts on the first panel
@@ -287,6 +329,9 @@ function MenuMixin:OnShowMenu()
     if self.owner.OnMenuShown then
         self.owner:OnMenuShown()
     end
+
+    -- config mode marks the bar as being edited
+    ParentAddon.callbacks:Fire('CONTEXT_MENU_SHOWN', self.owner)
 end
 
 function MenuMixin:OnHideMenu()
@@ -298,6 +343,8 @@ function MenuMixin:OnHideMenu()
     if self.owner.OnMenuHidden then
         self.owner:OnMenuHidden()
     end
+
+    ParentAddon.callbacks:Fire('CONTEXT_MENU_HIDDEN', self.owner)
 end
 
 function MenuMixin:Initialize(owner)

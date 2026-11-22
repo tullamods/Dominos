@@ -28,11 +28,22 @@ local DRAG_FRAME_STATE = {
     ANCHORED = 4,
     -- a bar in preview mode, so we want to see what the bar will look like
     PREVIEW = 8,
-    -- a bar we've started moving via the keyboard
-    KEYBOARD_MOVEMENT = 16
+    -- a bar being edited: its menu is open
+    SELECTED = 16
 }
 
 DragFrame.state = DRAG_FRAME_STATE.DEFAULT
+
+-- a bar on its own, until OverlayUI says otherwise (see SetGroup)
+local NO_GROUP = {
+    neighbors = {},
+    seamNeighbors = {},
+    highlighted = false,
+    grouped = false,
+    host = false
+}
+
+DragFrame.group = NO_GROUP
 
 -- drag frame levels
 local FRAME_STRATA_LEVELS = {
@@ -43,79 +54,74 @@ local FRAME_STRATA_LEVELS = {
     FOCUSED = 5000
 }
 
--- drag frame background settings
-local BACKGROUND_OPACITY = 0.5
-
-local BACKGROUND_COLORS = {
-    -- #114079
-    [DRAG_FRAME_STATE.DEFAULT] = CreateColor(0.067, 0.251, 0.475, BACKGROUND_OPACITY),
-
-    -- #071c34
-    [DRAG_FRAME_STATE.ANCHORED] = CreateColor(0.027, 0.11, 0.204, BACKGROUND_OPACITY),
-
-    -- #292f31
-    [DRAG_FRAME_STATE.HIDDEN] = CreateColor(0.161, 0.184, 0.192, BACKGROUND_OPACITY),
-
-    -- #121415
-    [DRAG_FRAME_STATE.HIDDEN + DRAG_FRAME_STATE.ANCHORED] = CreateColor(0.071, 0.078, 0.082, BACKGROUND_OPACITY),
-
-    -- transparent
-    [DRAG_FRAME_STATE.PREVIEW] = CreateColor(0, 0, 0, 0),
+-- hidden bars' drag frames sit below every shown bar's, in the same order.
+-- display levels go up to 200, so the layers don't overlap
+local GHOST_STRATA_LEVELS = {
+    BACKGROUND = 0,
+    LOW = 200,
+    MEDIUM = 400,
+    HIGH = 600
 }
 
--- apply fallback background colors
-setmetatable(BACKGROUND_COLORS, {
-    __index = function(t, k)
-        -- previewing
-        if HasFlag(k, DRAG_FRAME_STATE.PREVIEW) then
-            return t[DRAG_FRAME_STATE.PREVIEW]
-        end
+-- two tone: a black fill that darkens the bar, and the color in the border.
+-- the outline's weight and style carry the state
+local FILL_ALPHA = 0.5
 
-        -- hidden + anchored
-        if HasFlag(k, DRAG_FRAME_STATE.HIDDEN + DRAG_FRAME_STATE.ANCHORED) then
-            return t[DRAG_FRAME_STATE.HIDDEN + DRAG_FRAME_STATE.ANCHORED]
-        end
+-- the host of a docked group (the bar the rest dock to, docked to nothing
+-- itself) is tinted, so it stands out over icons and empty space alike
+-- #1e5a96
+local FILL_HOST_COLOR = CreateColor(0.118, 0.353, 0.588)
+local FILL_HOST_ALPHA = 0.45
 
-        -- hidden
-        if HasFlag(k, DRAG_FRAME_STATE.HIDDEN) then
-            return t[DRAG_FRAME_STATE.HIDDEN]
-        end
+-- a hidden host's fill, muted like the rest of a ghost
+local FILL_GHOST_HOST_ALPHA = 0.2
+local FILL_GHOST_HOVERED_ALPHA_OFFSET = -0.1
 
-        -- anchored
-        if HasFlag(k, DRAG_FRAME_STATE.ANCHORED) then
-            return t[DRAG_FRAME_STATE.ANCHORED]
-        end
+-- hovered bars lighten, so what's under them shows
+local FILL_HOVERED_ALPHA_OFFSET = -0.15
 
-        -- otherwise use the default color
-        return t[DRAG_FRAME_STATE.DEFAULT]
+-- r, g, b, a for a bar's fill
+local function getFillColor(group, focused, hidden)
+    if hidden then
+        local r, g, b = FILL_HOST_COLOR:GetRGB()
+        local offset = focused and FILL_GHOST_HOVERED_ALPHA_OFFSET or 0
+
+        return r, g, b, FILL_GHOST_HOST_ALPHA + offset
     end
-})
 
--- drag frame border settings
-local BORDER_THICKNESS = 2
+    local offset = focused and FILL_HOVERED_ALPHA_OFFSET or 0
 
-local BORDER_OPACITY = 0.8
+    if group.host then
+        local r, g, b = FILL_HOST_COLOR:GetRGB()
 
-local BORDER_COLORS = {
-    -- #117479
-    [DRAG_FRAME_STATE.DEFAULT] = CreateColor(0.067, 0.455, 0.475, BACKGROUND_OPACITY),
-
-    -- #1ab4bc
-    [DRAG_FRAME_STATE.FOCUSED] = CreateColor(0.102, 0.706, 0.737, BORDER_OPACITY)
-}
-
--- apply fallback border colors
-setmetatable(BORDER_COLORS, {
-    __index = function(t, k)
-        -- use the focused color if we have it
-        if HasFlag(k, DRAG_FRAME_STATE.FOCUSED) then
-            return t[DRAG_FRAME_STATE.FOCUSED]
-        end
-
-        -- otherwise use the default color
-        return t[DRAG_FRAME_STATE.DEFAULT]
+        return r, g, b, FILL_HOST_ALPHA + offset
     end
-})
+
+    return 0, 0, 0, FILL_ALPHA + offset
+end
+
+-- #6fa3d6
+local BORDER = CreateColor(0.435, 0.639, 0.839, 1)
+local BORDER_HOVERED = CreateColor(1, 1, 1, 1)
+
+-- loose bars are thinnest. docked groups, host included, a pixel heavier, and
+-- hovered another pixel on top
+local BORDER_PIXELS = 1
+local BORDER_GROUPED_PIXELS = 2
+local BORDER_HOVERED_EXTRA_PIXELS = 1
+
+-- the bar being edited shows through, outlined in gold with a glow
+local SELECTED_COLOR = CreateColor(1, 0.82, 0, 1)
+local SELECTED_GLOW_COLOR = CreateColor(1, 0.82, 0, 0.6)
+local SELECTED_BORDER_PIXELS = 2
+local SELECTED_GLOW_PIXELS = 6
+
+-- hidden bars are ghosts: they work like shown bars, but dashed, muted gray,
+-- and only a host is filled
+-- #9a9a9a
+local GHOST_BORDER = CreateColor(0.604, 0.604, 0.604, 1)
+local DASH_PIXELS = 4
+local DASH_GAP_PIXELS = 3
 
 -- other settings
 local KEYBOARD_MOVEMENT_INCREMENT = 1
@@ -125,21 +131,32 @@ local OPACITY_INCREMENT = 0.05
 -- Fonts
 --------------------------------------------------------------------------------
 
-local DragFrameLabelFont = CreateFont(AddonName .. 'DragFrameFont')
+local function createFont(name, template)
+    local font = CreateFont(AddonName .. name)
 
-DragFrameLabelFont:CopyFontObject('GameFontNormal')
-DragFrameLabelFont:SetJustifyH('CENTER')
-DragFrameLabelFont:SetJustifyV('MIDDLE')
+    font:CopyFontObject(template)
 
-local DragFrameLabelHighlightFont = CreateFont(AddonName .. 'DragFrameHighlightFont')
+    return font
+end
 
-DragFrameLabelHighlightFont:CopyFontObject(DragFrameLabelFont)
-DragFrameLabelHighlightFont:SetTextColor(HIGHLIGHT_FONT_COLOR:GetRGBA())
+-- an outline instead of the shadow, for text with no plate behind it
+local function createOutlinedFont(name, template)
+    local font = createFont(name, template)
 
-local DragFrameTextFont = CreateFont(AddonName .. 'DragFrameContentFont')
-DragFrameTextFont:CopyFontObject('GameFontNormal')
-DragFrameTextFont:SetJustifyH('CENTER')
-DragFrameTextFont:SetJustifyV('MIDDLE')
+    local path, size = font:GetFont()
+    font:SetFont(path, size, 'OUTLINE')
+    font:SetShadowOffset(0, 0)
+
+    return font
+end
+
+-- labels sit on the soft plate, so the template's shadow is enough
+local LabelFont = createFont('DragFrameFont', 'GameFontNormal')
+local LabelHighlightFont = createFont('DragFrameHighlightFont', 'GameFontHighlight')
+
+-- ghosts have no plate, so outlined. muted gray, white when hovered
+local GhostFont = createOutlinedFont('DragFrameGhostFont', 'GameFontDisable')
+local GhostHighlightFont = createOutlinedFont('DragFrameGhostHighlightFont', 'GameFontHighlight')
 
 --------------------------------------------------------------------------------
 -- Events
@@ -160,9 +177,6 @@ function DragFrame:OnLoad(parent)
     self.frame:Hide()
     self.frame:RegisterForClicks('AnyUp')
     self.frame:SetFrameStrata('DIALOG')
-    self.frame:SetHighlightFontObject(DragFrameLabelHighlightFont)
-    self.frame:SetNormalFontObject(DragFrameLabelFont)
-    self.frame:SetText("LABEL")
     self.frame:SetScript('OnKeyDown', function(_, key) self:OnKeyDown(key) end)
     self.frame:SetScript("OnClick", function(_, button) self:OnClick(button) end)
     self.frame:SetScript("OnEnter", function() self:OnEnter() end)
@@ -170,56 +184,16 @@ function DragFrame:OnLoad(parent)
     self.frame:SetScript("OnMouseDown", function(_, button) self:OnMouseDown(button) end)
     self.frame:SetScript("OnMouseUp", function() self:OnMouseUp() end)
     self.frame:SetScript("OnMouseWheel", function(_, delta) self:OnMouseWheel(delta) end)
+    self.frame:SetScript("OnSizeChanged", function() Addon.OverlayUI:MarkDirty() end)
     self.frame.UpdateTooltip = function() self:UpdateTooltip() end
 
-    -- add a label
-    self.label = self.frame:GetFontString()
-    self.label:SetPoint('TOPLEFT', BORDER_THICKNESS * 2, -BORDER_THICKNESS * 2)
-    self.label:SetPoint('BOTTOMRIGHT', -BORDER_THICKNESS * 2, BORDER_THICKNESS * 2)
+    self.fill = Addon:CreateCrispTexture(self.frame, 'BACKGROUND', 1)
+    self.border = Addon:CreateBorder(self.frame)
+    self.dashedBorder = Addon:CreateDashedBorder(self.frame)
+    self.glow = Addon:CreateGlow(self.frame)
 
-    -- contextual text
-    self.text = self.frame:CreateFontString(nil, 'OVERLAY')
-    self.text:SetFontObject(DragFrameTextFont)
-    self.text:SetPoint('CENTER')
-    self.text:Hide()
-
-    -- contextual text background (to make it easier to see)
-    self.textBg = self.frame:CreateTexture(nil, 'OVERLAY', nil, 1)
-    self.textBg:SetPoint('TOPLEFT', self.text, 'TOPLEFT', -BORDER_THICKNESS * 2, BORDER_THICKNESS * 2)
-    self.textBg:SetPoint('BOTTOMRIGHT', self.text, 'BOTTOMRIGHT', BORDER_THICKNESS * 2, -BORDER_THICKNESS * 2)
-    self.textBg:SetColorTexture(0, 0, 0, 0.6)
-    self.textBg:Hide()
-
-    -- add a background
-    self.bg = self.frame:CreateTexture(nil, 'BACKGROUND', nil, 1)
-    self.bg:SetPoint('TOPLEFT', BORDER_THICKNESS, -BORDER_THICKNESS)
-    self.bg:SetPoint('BOTTOMRIGHT', -BORDER_THICKNESS, BORDER_THICKNESS)
-    self.bg:SetColorTexture(BACKGROUND_COLORS[self.state]:GetRGBA())
-
-    -- add a border
-    self.borderTop = self.frame:CreateTexture(nil, 'BACKGROUND', nil, 2)
-    self.borderTop:SetColorTexture(BORDER_COLORS[self.state]:GetRGBA())
-    self.borderTop:SetPoint("TOPLEFT")
-    self.borderTop:SetPoint("TOPRIGHT")
-    self.borderTop:SetHeight(BORDER_THICKNESS)
-
-    self.borderLeft = self.frame:CreateTexture(nil, 'BACKGROUND', nil, 2)
-    self.borderLeft:SetColorTexture(BORDER_COLORS[self.state]:GetRGBA())
-    self.borderLeft:SetPoint("TOPLEFT", 0, -BORDER_THICKNESS)
-    self.borderLeft:SetPoint("BOTTOMLEFT", 0, BORDER_THICKNESS)
-    self.borderLeft:SetWidth(BORDER_THICKNESS)
-
-    self.borderBottom = self.frame:CreateTexture(nil, 'BACKGROUND', nil, 2)
-    self.borderBottom:SetColorTexture(BORDER_COLORS[self.state]:GetRGBA())
-    self.borderBottom:SetPoint("BOTTOMLEFT")
-    self.borderBottom:SetPoint("BOTTOMRIGHT")
-    self.borderBottom:SetHeight(BORDER_THICKNESS)
-
-    self.borderRight = self.frame:CreateTexture(nil, 'BACKGROUND', nil, 2)
-    self.borderRight:SetColorTexture(BORDER_COLORS[self.state]:GetRGBA())
-    self.borderRight:SetPoint("TOPRIGHT", 0, -BORDER_THICKNESS)
-    self.borderRight:SetPoint("BOTTOMRIGHT", 0, BORDER_THICKNESS)
-    self.borderRight:SetWidth(BORDER_THICKNESS)
+    -- the bar's name, or for a moment, the result of a change (opacity, etc)
+    self.caption = Addon:CreateCaption(self.frame)
 end
 
 function DragFrame:OnClick(button)
@@ -236,11 +210,16 @@ function DragFrame:OnClick(button)
     elseif button == 'MiddleButton' then
         self:SetOwnerShown(not self:IsOwnerShown())
     end
-    self:UpdateState()
+
+    -- hiding a bar can hide the bars docked to it too
+    Addon.OverlayUI:MarkDirty()
 end
 
 function DragFrame:OnEnter()
     self:AddState(DRAG_FRAME_STATE.FOCUSED)
+
+    -- what's highlighted with it changes
+    Addon.OverlayUI:MarkDirty()
 
     GameTooltip:SetOwner(self.frame, 'ANCHOR_LEFT')
 
@@ -249,6 +228,7 @@ end
 
 function DragFrame:OnLeave()
     self:RemoveState(DRAG_FRAME_STATE.FOCUSED)
+    Addon.OverlayUI:MarkDirty()
 
     if GameTooltip:GetOwner() == self.frame then
         GameTooltip:Hide()
@@ -341,14 +321,22 @@ function DragFrame:OnOwnerMoved()
 
     owner:SaveDockedPositions()
     owner:UpdateWatched()
-    self:UpdateState()
+
+    -- docking changes other bars' overlays too
+    Addon.OverlayUI:MarkDirty()
 end
 
 function DragFrame:OnOwnerChanged(owner)
     if not owner then
+        self.temporaryText = nil
+        self.group = nil
         self.frame:Hide()
         return
     end
+
+    -- OverlayUI replaces it with one that differs from every other bar's
+    self.name = owner:GetDisplayName()
+    self.shortName = Addon:ShortenName(self.name)
 
     self:UpdateState()
 
@@ -356,29 +344,14 @@ function DragFrame:OnOwnerChanged(owner)
     self.frame:ClearAllPoints()
     self.frame:SetAllPoints(owner)
 
-    -- update label
-    self.label:SetText(owner:GetDisplayName())
-
-    -- show
     self.frame:Show()
     self:UpdateFrameLevel()
+    self:Render()
 end
 
-function DragFrame:OnStateChanged(state)
-    self.bg:SetColorTexture(BACKGROUND_COLORS[state]:GetRGBA())
-    self.borderBottom:SetColorTexture(BORDER_COLORS[state]:GetRGBA())
-    self.borderLeft:SetColorTexture(BORDER_COLORS[state]:GetRGBA())
-    self.borderRight:SetColorTexture(BORDER_COLORS[state]:GetRGBA())
-    self.borderTop:SetColorTexture(BORDER_COLORS[state]:GetRGBA())
+function DragFrame:OnStateChanged()
+    self:Render()
     self:UpdateFrameLevel()
-end
-
-function DragFrame:OnContextMenuShown()
-    self:ShowPreview()
-end
-
-function DragFrame:OnContextMenuHidden()
-    self:HidePreview()
 end
 
 --------------------------------------------------------------------------------
@@ -431,6 +404,23 @@ function DragFrame:ClearState()
     if oldState ~= newState then
         self.state = newState
         self:OnStateChanged(newState)
+    end
+end
+
+function DragFrame:IsFocused()
+    return self:HasState(DRAG_FRAME_STATE.FOCUSED)
+end
+
+function DragFrame:IsSelected()
+    return self:HasState(DRAG_FRAME_STATE.SELECTED)
+end
+
+-- set by OverlayUI from the open menus
+function DragFrame:SetSelected(selected)
+    if selected then
+        self:AddState(DRAG_FRAME_STATE.SELECTED)
+    else
+        self:RemoveState(DRAG_FRAME_STATE.SELECTED)
     end
 end
 
@@ -575,29 +565,134 @@ function DragFrame:NudgeFrame(dx, dy)
     end
 end
 
+function DragFrame:SetShortName(shortName)
+    self.shortName = shortName
+    self:Render()
+end
+
+-- set by OverlayUI before it renders, as a table of:
+-- neighbors: the frames this one merges its outline with
+-- seamNeighbors: those it draws the seam for, so each seam is drawn once
+-- highlighted: in the hovered bar's group
+-- grouped: docked, or docked to, so it gets the heavier outline
+-- host: the top of a docked group, docked to nothing itself, so it gets the
+-- tinted fill
+function DragFrame:SetGroup(group)
+    self.group = group
+end
+
+-- drawing
+function DragFrame:Render()
+    if not self.owner then
+        return
+    end
+
+    local caption = self.caption
+
+    -- hovered, or in the hovered bar's group, so it would move with it. the
+    -- outline and fill show that. the label only lights up on the bar under
+    -- the cursor
+    local hovered = self:HasState(DRAG_FRAME_STATE.FOCUSED)
+    local focused = hovered or self.group.highlighted
+    local selected = self:IsSelected()
+    local hidden = self:HasState(DRAG_FRAME_STATE.HIDDEN)
+
+    self.fill:Hide()
+    self.border:Hide()
+    self.dashedBorder:Hide()
+    self.glow:Hide()
+
+    if selected then
+        self:DrawOutline(hidden, SELECTED_BORDER_PIXELS, SELECTED_COLOR)
+        self.glow:SetLook(SELECTED_GLOW_PIXELS, SELECTED_GLOW_COLOR)
+    else
+        self:RenderBar(focused, hidden)
+    end
+
+    -- ghosts stay light, so no plate, but feedback ("Hidden") still needs to
+    -- read
+    caption:SetPlated(not hidden or self.temporaryText ~= nil)
+
+    -- the menu's title names the bar being edited, and a preview is about the
+    -- bar, so neither has a label. feedback (opacity, etc) still shows
+    if self.temporaryText then
+        caption:Show(self.temporaryText, nil, LabelFont)
+    elseif selected or self:HasState(DRAG_FRAME_STATE.PREVIEW) then
+        caption:Hide()
+    elseif hidden then
+        caption:Show(self.name, self.shortName, hovered and GhostHighlightFont or GhostFont)
+    elseif hovered then
+        caption:Show(self.name, self.shortName, LabelHighlightFont)
+    else
+        caption:Show(self.name, self.shortName, LabelFont)
+    end
+end
+
+-- solid for a shown bar, dashed for a ghost. returns the thickness in ui units
+function DragFrame:DrawOutline(hidden, pixels, color, covered, seams)
+    if hidden then
+        return self.dashedBorder:SetLook(pixels, DASH_PIXELS, DASH_GAP_PIXELS, color, covered, seams)
+    end
+
+    return self.border:SetLook(pixels, color, covered, seams)
+end
+
+-- shown bars and ghosts alike. a ghost differs only in its dashed outline, and
+-- only a ghost host is filled: the host's hue still shows, while a fill on
+-- every ghost would hide that it's hidden
+function DragFrame:RenderBar(focused, hidden)
+    local group = self.group
+    local pixels = group.grouped and BORDER_GROUPED_PIXELS or BORDER_PIXELS
+    local borderColor = hidden and GHOST_BORDER or BORDER
+
+    if focused then
+        pixels = pixels + BORDER_HOVERED_EXTRA_PIXELS
+        borderColor = BORDER_HOVERED
+    end
+
+    -- one outline around a docked group: edges other bars touch are left out
+    local covered = Addon:GetTouchingSpans(self.frame, group.neighbors)
+    local seams = Addon:GetTouchingSpans(self.frame, group.seamNeighbors)
+    local borderSize = self:DrawOutline(hidden, pixels, borderColor, covered, seams)
+
+    -- a preview leaves the fill out, so the bar shows as it is
+    if self:HasState(DRAG_FRAME_STATE.PREVIEW) then
+        return
+    end
+
+    if hidden and not group.host then
+        return
+    end
+
+    -- the fill sits inside the border
+    local fill = self.fill
+
+    fill:ClearAllPoints()
+    fill:SetPoint('TOPLEFT', borderSize, -borderSize)
+    fill:SetPoint('BOTTOMRIGHT', -borderSize, borderSize)
+    fill:SetColorTexture(getFillColor(group, focused, hidden))
+    fill:Show()
+end
+
 -- preview
 function DragFrame:ShowTemporaryText(duration, text, ...)
     if select("#", ...) > 0 then
-        self.text:SetFormattedText(text, ...)
-    else
-        self.text:SetText(text)
+        text = text:format(...)
     end
 
-    self.label:Hide()
-    self.text:Show()
-    self.textBg:Show()
-
+    self.temporaryText = text
     self._tempTextEndTime = GetTime() + duration
 
     if not self._hideTempText then
         self._hideTempText = function()
             if self._tempTextEndTime and self._tempTextEndTime <= GetTime() then
-                self.text:Hide()
-                self.textBg:Hide()
-                self.label:Show()
+                self.temporaryText = nil
+                self:Render()
             end
         end
     end
+
+    self:Render()
 
     _G.C_Timer.After(duration, self._hideTempText)
 end
@@ -618,15 +713,6 @@ function DragFrame:ShowTemporaryPreview(duration)
     _G.C_Timer.After(duration, self._hidePreview)
 end
 
-function DragFrame:ShowPreview()
-    self:AddState(DRAG_FRAME_STATE.PREVIEW)
-    self._previewEndTime = nil
-end
-
-function DragFrame:HidePreview()
-    self:RemoveState(DRAG_FRAME_STATE.PREVIEW)
-end
-
 function DragFrame:ShowOwnerContextMenu()
     if not self.owner then
         return
@@ -641,11 +727,15 @@ function DragFrame:UpdateFrameLevel()
         return
     end
 
-    if self:HasState(DRAG_FRAME_STATE.FOCUSED) then
+    local layer = owner:GetDisplayLayer()
+
+    -- hovered and selected bars come forward, so nothing covers them
+    if self:HasState(DRAG_FRAME_STATE.FOCUSED) or self:IsSelected() then
         self.frame:SetFrameLevel(FRAME_STRATA_LEVELS.FOCUSED)
+    elseif self:HasState(DRAG_FRAME_STATE.HIDDEN) then
+        self.frame:SetFrameLevel((GHOST_STRATA_LEVELS[layer] or 0) + owner:GetDisplayLevel())
     else
-        local level = (FRAME_STRATA_LEVELS[owner:GetDisplayLayer()] or 0) + owner:GetDisplayLevel()
-        self.frame:SetFrameLevel(level)
+        self.frame:SetFrameLevel((FRAME_STRATA_LEVELS[layer] or 0) + owner:GetDisplayLevel())
     end
 end
 
@@ -653,6 +743,4 @@ end
 -- Exports
 --------------------------------------------------------------------------------
 
-Addon.DragFrameLabelFont = DragFrameLabelFont
-Addon.DragFrameLabelHighlightFont = DragFrameLabelHighlightFont
 Addon.DragFrame = DragFrame

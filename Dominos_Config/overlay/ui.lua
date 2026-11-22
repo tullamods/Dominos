@@ -15,6 +15,9 @@ local GRID_LINE_THICKNESS = 2
 
 local OverlayUI = Addon:NewModule('OverlayUI', 'AceEvent-3.0')
 
+-- bar -> true, for bars with their menu open
+OverlayUI.editing = {}
+
 --------------------------------------------------------------------------------
 -- Events
 --------------------------------------------------------------------------------
@@ -69,7 +72,6 @@ function OverlayUI:OnInitialize()
 end
 
 function OverlayUI:OnEnable()
-    self:RegisterEvent('PLAYER_REGEN_ENABLED')
     self:RegisterEvent('PLAYER_REGEN_DISABLED')
 
     ParentAddon.RegisterCallback(self, 'ALIGNMENT_GRID_ENABLED')
@@ -81,6 +83,8 @@ function OverlayUI:OnEnable()
     ParentAddon.RegisterCallback(self, 'ACTIONBARS_UPDATED')
     ParentAddon.RegisterCallback(self, 'BAR_DISPLAY_LAYER_UPDATED', 'OnBarDisplayLevelChanged')
     ParentAddon.RegisterCallback(self, 'BAR_DISPLAY_LEVEL_UPDATED', 'OnBarDisplayLevelChanged')
+    ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_SHOWN')
+    ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_HIDDEN')
 
     self:SetVisible(not (ParentAddon:Locked() or _G.InCombatLockdown()))
 end
@@ -88,9 +92,11 @@ end
 function OverlayUI:OnShow()
     self:UpdateGrid()
     self:ShowDragFrames()
+    self:MarkDirty()
 end
 
 function OverlayUI:OnHide()
+    self:CancelRefresh()
     self:HideDragFrames()
 end
 
@@ -98,6 +104,9 @@ function OverlayUI:OnSizeChanged()
     if ParentAddon:GetAlignmentGridEnabled() then
         self:DrawGrid()
     end
+
+    -- the ui scale changed, so pixel sizes did too
+    self:MarkDirty()
 end
 
 function OverlayUI:OnFadeOutFinished()
@@ -117,6 +126,17 @@ function OverlayUI:OnBarDisplayLevelChanged(msg, bar)
     end
 end
 
+-- bars with their menu open are being edited
+function OverlayUI:CONTEXT_MENU_SHOWN(_, bar)
+    self.editing[bar] = true
+    self:MarkDirty()
+end
+
+function OverlayUI:CONTEXT_MENU_HIDDEN(_, bar)
+    self.editing[bar] = nil
+    self:MarkDirty()
+end
+
 function OverlayUI:CONFIG_MODE_ENABLED()
     self:SetVisible(not _G.InCombatLockdown())
 end
@@ -125,12 +145,11 @@ function OverlayUI:CONFIG_MODE_DISABLED()
     self:SetVisible(false)
 end
 
-function OverlayUI:PLAYER_REGEN_ENABLED()
-    self:SetVisible(not ParentAddon:Locked())
-end
-
+-- combat leaves config mode for good, rather than pausing it. coming back on
+-- its own once combat ends would be a surprise. this fires just before
+-- lockdown starts, so leaving is still allowed
 function OverlayUI:PLAYER_REGEN_DISABLED()
-    self:SetVisible(false)
+    ParentAddon:SetLock(true)
 end
 
 function OverlayUI:ALIGNMENT_GRID_ENABLED()
@@ -205,6 +224,149 @@ function OverlayUI:FadeOut()
 
     if not self.fadeOutSequence:IsPlaying() then
         self.fadeOutSequence:Play()
+    end
+end
+
+-- something changed that can touch more than one bar's overlay (a move, a
+-- dock, hiding, a resize). refresh them all on the next frame, once rects have
+-- resolved and however many changes came in
+function OverlayUI:MarkDirty()
+    if self.refreshTimer then
+        return
+    end
+
+    self.refreshTimer = _G.C_Timer.NewTimer(0, function() self:Refresh() end)
+end
+
+function OverlayUI:CancelRefresh()
+    if self.refreshTimer then
+        self.refreshTimer:Cancel()
+        self.refreshTimer = nil
+    end
+end
+
+function OverlayUI:Refresh()
+    self.refreshTimer = nil
+
+    local activeDragFrames = self.activeDragFrames
+    if not activeDragFrames then
+        return
+    end
+
+    for _, dragFrame in ipairs(activeDragFrames) do
+        dragFrame:UpdateState()
+        dragFrame:SetSelected(self.editing[dragFrame.owner] or false)
+    end
+
+    self:UpdateGroups()
+
+    for _, dragFrame in ipairs(activeDragFrames) do
+        dragFrame:Render()
+    end
+end
+
+-- docked groups: a bar and everything docked under it. docking counts every
+-- bar, shown or hidden, since a hidden host still moves its group. outlines
+-- merge between bars that are both shown or both hidden (ghosts), so a ghost
+-- splits a shown group where it sits, and the other way around. a selected
+-- bar gets its own full outline, so it's clear which one is edited
+function OverlayUI:UpdateGroups()
+    local activeDragFrames = self.activeDragFrames
+    local dragFramesByOwner = {}
+
+    for _, dragFrame in ipairs(activeDragFrames) do
+        dragFramesByOwner[dragFrame.owner] = dragFrame
+    end
+
+    -- each bar's host, from where the bar is actually attached, not its saved
+    -- anchor: that's what moves together, and a saved anchor can fail to
+    -- resolve while the bar is still attached
+    local hosts = {}
+
+    -- the same, where both are shown or both hidden: what outlines merge over
+    local mergeHosts = {}
+    local hovered
+
+    for _, dragFrame in ipairs(activeDragFrames) do
+        local _, relFrame = dragFrame.owner:GetPoint(1)
+        local host = relFrame and dragFramesByOwner[relFrame]
+
+        if host then
+            hosts[dragFrame] = host
+
+            if dragFrame:IsOwnerShown() == host:IsOwnerShown() then
+                mergeHosts[dragFrame] = host
+            end
+        end
+
+        if dragFrame:IsFocused() then
+            hovered = dragFrame
+        end
+    end
+
+    -- in a docked group: docked to a bar, or has bars docked to it
+    local grouped = {}
+
+    for dragFrame, host in pairs(hosts) do
+        grouped[dragFrame] = true
+        grouped[host] = true
+    end
+
+    local function getMergeRoot(dragFrame)
+        while mergeHosts[dragFrame] do
+            dragFrame = mergeHosts[dragFrame]
+        end
+
+        return dragFrame
+    end
+
+    -- the hovered bar and everything docked under it: what a drag would move.
+    -- they merge on their own, apart from the rest of the group
+    local function isHighlighted(dragFrame)
+        while dragFrame do
+            if dragFrame == hovered then
+                return true
+            end
+
+            dragFrame = hosts[dragFrame]
+        end
+
+        return false
+    end
+
+    for i, dragFrame in ipairs(activeDragFrames) do
+        local neighbors = {}
+        local seamNeighbors = {}
+        local highlighted = isHighlighted(dragFrame)
+
+        if not dragFrame:IsSelected() then
+            local root = getMergeRoot(dragFrame)
+
+            for j, other in ipairs(activeDragFrames) do
+                local sameGroup = other ~= dragFrame
+                    and other:IsOwnerShown() == dragFrame:IsOwnerShown()
+                    and not other:IsSelected()
+                    and getMergeRoot(other) == root
+                    and isHighlighted(other) == highlighted
+
+                if sameGroup then
+                    tinsert(neighbors, other.frame)
+
+                    if j < i then
+                        tinsert(seamNeighbors, other.frame)
+                    end
+                end
+            end
+        end
+
+        dragFrame:SetGroup({
+            neighbors = neighbors,
+            seamNeighbors = seamNeighbors,
+            highlighted = highlighted,
+            grouped = grouped[dragFrame] or false,
+            -- the top of a group: others dock to it, and it docks to nothing
+            host = (grouped[dragFrame] and not hosts[dragFrame]) or false
+        })
     end
 end
 
@@ -340,6 +502,29 @@ end
 function OverlayUI:ShowDragFrames()
     for _, frame in ParentAddon.Frame:GetAll() do
         self:AcquireDragFrame():SetOwner(frame)
+    end
+
+    self:UpdateShortNames()
+end
+
+-- short names have to differ from every other bar's, so they're worked out
+-- together
+function OverlayUI:UpdateShortNames()
+    local activeDragFrames = self.activeDragFrames
+    if not activeDragFrames then
+        return
+    end
+
+    local names = {}
+
+    for _, dragFrame in ipairs(activeDragFrames) do
+        tinsert(names, dragFrame.name)
+    end
+
+    local shortNames = Addon:ShortenNames(names)
+
+    for _, dragFrame in ipairs(activeDragFrames) do
+        dragFrame:SetShortName(shortNames[dragFrame.name])
     end
 end
 

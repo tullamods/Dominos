@@ -144,6 +144,8 @@ L.ActionBook = "Action Book"
 L.ShowWithSpellbook = "Show with Spellbook"
 
 -- config mode
+-- left out of short bar names, space separated
+L.ShortNameSkippedWords = "Bar Bars"
 L.AlignmentGridSize = "Grid Density"
 L.AlignmentGridSizeTooltip = "How many grid lines are drawn across the screen. Higher values make a finer grid for bars to snap to."
 L.ConfigMode = 'Configuration Mode'

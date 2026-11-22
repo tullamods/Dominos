@@ -31,5 +31,6 @@ slots\actionBook.lua
 options\general.lua
 options\profiles.lua
 overlay\ui.lua
+overlay\art.lua
 overlay\dragFrame.lua
 overlay\help.lua
