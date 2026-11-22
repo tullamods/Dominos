@@ -2,7 +2,6 @@ local _, Addon = ...
 local Dominos = LibStub('AceAddon-3.0'):GetAddon('Dominos')
 
 local MirrorTimerModule = Dominos:NewModule('MirrorTimer', 'AceEvent-3.0')
-
 local bar
 
 function MirrorTimerModule:Load()

@@ -1,5 +1,3 @@
--- duration objects drive the fill and time text, so nothing here runs every
--- frame
 local _, Addon = ...
 local LSM = LibStub('LibSharedMedia-3.0')
 
@@ -8,13 +6,11 @@ local CastTimer = {}
 local SPARK_ATLAS = 'ui-castingbar-pip'
 local SPARK_WIDTH = 6
 local SPARK_ALPHA = 0.6
--- the pip has empty space above and below it
 local SPARK_HEIGHT_RATIO = 1.6
 
 -- empowers show a band per stage plus the hold. faint ahead of the cast, lit
 -- behind it, so the next stage is always in sight
 local BAND_UNLIT_ALPHA = 0.5
--- so neighbors with close colors read apart
 local BAND_GAP = 2
 
 -- by how far along to max, so any stage count covers the same range
@@ -27,7 +23,6 @@ STAGE_COLORS:AddPoint(1, CreateColorFromRGBAHexString('FF2020FF'))
 -- every stage is reached by the hold
 local HOLD_COLOR = CreateColorFromRGBAHexString('A1A1A1FF')
 
--- the bar's color inverted, under the fill so it's covered on the way
 local LATENCY_ALPHA = 0.5
 
 local TIME_FORMATTER = C_StringUtil.CreateNumericRuleFormatter()
@@ -40,7 +35,6 @@ function CastTimer:Create(container)
 
     timer:CreateParts()
 
-    -- under the border so it frames the icon like the fill, over the background
     local icon = timer:CreatePartTexture(timer.fill, 'ARTWORK')
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     timer.icon = icon
@@ -68,7 +62,6 @@ function CastTimer:Create(container)
 
     -- already finished, so a failed cast shows a full bar
     timer.failedDuration = C_DurationUtil.CreateDuration()
-
     timer.timeBinding = C_DurationUtil.CreateDurationTextBinding()
     timer.timeBinding:SetFontString(timer.time)
     timer.timeBinding:SetFormatter(TIME_FORMATTER)

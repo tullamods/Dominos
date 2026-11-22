@@ -72,9 +72,6 @@ function CastBar:GetDisplayName()
     return L.CastBarDisplayName
 end
 
--- new bars only. changing one means a migrations.lua step that writes the old
--- value for existing bars. no font or latency padding follows the stock font
--- and the spell queue window
 function CastBar:GetDefaults()
     return {
         point = 'CENTER',

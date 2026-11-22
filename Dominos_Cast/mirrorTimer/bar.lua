@@ -1,4 +1,3 @@
--- a game timer takes the first free timer and keeps it until it stops
 local _, Addon = ...
 local Dominos = LibStub('AceAddon-3.0'):GetAddon('Dominos')
 local L = LibStub('AceLocale-3.0'):GetLocale('Dominos-CastBar')
@@ -35,8 +34,6 @@ function MirrorTimerBar:GetDisplayName()
     return L.MirrorTimersDisplayName
 end
 
--- new bars only. changing one means a migrations.lua step that writes the old
--- value for existing bars
 function MirrorTimerBar:GetDefaults()
     return {
         point = 'TOP',

@@ -6,9 +6,6 @@ local TimerBorder = {}
 
 -- drawn black, so it works without a media pack
 local FLAT_BORDER_FILE = [[Interface\Buttons\WHITE8X8]]
-
--- each border's own color, unless the bar has one. the flat one is drawn from
--- a white texture, so it needs a color to be black
 local FLAT_BORDER_COLOR = CreateColor(0, 0, 0, 1)
 local ART_BORDER_COLOR = CreateColor(1, 1, 1, 1)
 
