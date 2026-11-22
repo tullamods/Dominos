@@ -6,14 +6,17 @@
 > settings before upgrading just in case. You also need to restart WoW, 
 > otherwise you'll see a Bindings_Mainline.xml not found error.
 
+## 12.1.1
+
+* Added gamepad binding rendering to action buttons
+* Added close on escape to context menus
+
 ## 12.1.0
 
 ### Cast Bars 
 
 * Revamped the cast and mirror timers, adding font, border, and color options
-* Mirror timers 1,2,3 are now in a single bar has been relabeled Duration Bars 
-  to be consistent with edit mode. You can choose to display them either 
-  horizontally or vertically
+* Replaced the individual mirror timers with a single bar that manages all three
 * Internally, the bars now take advantage of the modern duration and text 
   formatting APIs where possible
 
