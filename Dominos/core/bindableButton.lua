@@ -28,6 +28,10 @@ local function getButtonHotkey(button)
     local key = (getButtonBindings(button))
 
     if key then
+        if IsBindingForGamePad(key) then
+            return GetBindingText(key, true)
+        end
+
         return KeyBound:ToShortKey(key)
     end
 
