@@ -4,7 +4,7 @@
 -- the pool when a panel is shown, and go back when the panel is left or the
 -- menu is hidden, so closed menus cost little.
 
-local _, Addon = ...
+local AddonName, Addon = ...
 local ParentAddon = Addon:GetParent()
 local ConfigLocale = Addon:GetLocale()
 
@@ -12,7 +12,7 @@ local CONTENT_WIDTH, CONTENT_HEIGHT = 280, 410
 local SECTION_PADDING = 8
 
 local menus = {} -- bar -> its menu
-local open = {} -- the menus being shown
+local open = {}  -- the menus being shown
 
 local Manager = {}
 Addon.ContextMenus = Manager
@@ -359,13 +359,21 @@ function MenuMixin:Initialize(owner)
     self:MarkDirty()
 end
 
-local function createMenu(owner)
-    local menu = CreateFrame('Frame', nil, UIParent, 'HorizontalLayoutFrame')
+local createMenu
+do
+    local numMenus = 0
+    createMenu = function(owner)
+        numMenus = numMenus + 1
 
-    Mixin(menu, MenuMixin)
-    menu:Initialize(owner)
+        local name = ('%sContextMenu%d'):format(AddonName, numMenus)
+        local menu = CreateFrame('Frame', name, UIParent, 'HorizontalLayoutFrame')
 
-    return menu
+        Mixin(menu, MenuMixin)
+        menu:Initialize(owner)
+
+        tinsert(UISpecialFrames, name)
+        return menu
+    end
 end
 
 --------------------------------------------------------------------------------
