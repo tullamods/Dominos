@@ -881,9 +881,32 @@ function Frame:ClearSavedAnchor()
     self.sets.anchor = nil
 end
 
+-- whether region is attached to frame, directly or through other regions
+local function isDependentOn(region, frame)
+    for i = 1, region:GetNumPoints() do
+        local _, relativeTo = region:GetPoint(i)
+
+        if relativeTo == frame then
+            return true
+        end
+
+        if relativeTo and isDependentOn(relativeTo, frame) then
+            return true
+        end
+    end
+
+    return false
+end
+
 function Frame:RestoreAnchor()
     local relFrame, point, relPoint, x, y = self:GetSavedAnchor()
     local scale = self:GetFrameScale() or 1
+
+    -- saved anchors can loop (two bars each saved as docked to the other),
+    -- and the client refuses that anchor. keep the saved position instead
+    if relFrame and isDependentOn(relFrame, self) then
+        return false
+    end
 
     if relFrame then
         self:ClearAllPoints()
