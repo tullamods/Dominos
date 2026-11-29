@@ -6,6 +6,11 @@
 > settings before upgrading just in case. You also need to restart WoW, 
 > otherwise you'll see a Bindings_Mainline.xml not found error.
 
+## 12.1.2
+
+* Fixed an issue with progress bar divider sizing that could cause odd 
+  rendering behavior
+
 ## 12.1.1
 
 * Added gamepad binding rendering to action buttons
