@@ -877,8 +877,7 @@ function Addon:SetSticky(enable)
     self.db.profile.sticky = enable and true
 
     if not enable then
-        self.Frame:ForEach('Stick')
-        self.Frame:ForEach('Reposition')
+        self.Frame:ForEach('Place')
     end
 end
 
@@ -912,7 +911,7 @@ end
 function Addon:SetLinkedOpacity(enable)
     self.db.profile.linkedOpacity = enable and true
 
-    self.Frame:ForEach('UpdateWatched')
+    self.Frame:ForEach('UpdateMouseoverWatch')
     self.Frame:ForEach('UpdateAlpha')
 end
 

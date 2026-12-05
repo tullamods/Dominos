@@ -85,7 +85,7 @@ function Frame:New(id)
     active[id] = frame
 
     -- bars saved as anchored to this one, that loaded before it
-    frame:ReattachAnchored()
+    frame:ReattachDocked()
 
     fireBarCallback(frame, 'BAR_ACQUIRED')
 
@@ -148,7 +148,7 @@ function Frame:Free(deleteSettings)
     end
 
     -- bars anchored to this one would follow a frame with no position
-    self:DetachAnchored()
+    self:DetachDocked()
 
     self:ClearAllPoints()
     self:SetUserPlaced(false)
@@ -219,8 +219,8 @@ function Frame:LoadSettings()
 
     self:UpdateDisplayConditions()
     self:UpdateUserDisplayConditions()
-    self:ShowInOverrideUI(self:ShowingInOverrideUI())
-    self:ShowInPetBattleUI(self:ShowingInPetBattleUI())
+    self:SetShowInOverrideUI(self:GetShowInOverrideUI())
+    self:SetShowInPetBattleUI(self:GetShowInPetBattleUI())
 
     self:OnLoadSettings()
 end
@@ -267,48 +267,180 @@ function Frame:GetPadding()
 end
 
 --------------------------------------------------------------------------------
--- Scaling
+-- Child Frames
+-- Just a simple helper for attaching a child element to the bar
 --------------------------------------------------------------------------------
 
--- scales the frame where it stands: its point's offset is in its own scaled
--- units, so it's adjusted to keep the frame in place
-local function setScaleInPlace(frame, scale)
-    local oldScale = frame:GetScale() or 1
+function Frame:AttachChild(child)
+    -- blizzard managed frames: the ignore flag is only checked when a frame is
+    -- added to the manager, but UpdateManagedFrames (UIParent re-shown)
+    -- reparents everything already listed, so drop the frame from the list.
+    -- (RemoveManagedFrame would run the manager's layout on our stack.)
+    -- Done before the early return, as edit mode can re-list an attached frame.
+    local managed = child.layoutParent and child.layoutParent.showingFrames
+    if managed then
+        child.ignoreFramePositionManager = true
 
-    if Round(oldScale * 100) == Round(scale * 100) then
+        if managed[child] then
+            managed[child] = nil
+
+            -- listed frames are faded out when UIParent hides, and only listed
+            -- frames are faded back in
+            child:SetAlpha(1)
+        end
+    end
+
+    local _, relativeTo = child:GetPoint()
+    if relativeTo == self and child:GetParent() == self then
         return
     end
 
-    local ratio = 0
-    if scale ~= 0 and oldScale ~= 0 then
-        ratio = oldScale / scale
-    end
+    -- edit mode systems override SetPoint/ClearAllPoints, so use the base versions
+    local clearAllPoints = child.ClearAllPointsBase or child.ClearAllPoints
+    local setPoint = child.SetPointBase or child.SetPoint
 
-    local point, relFrame, relPoint, x, y = frame:GetPoint()
+    child:SetParent(self)
+    clearAllPoints(child)
+    setPoint(child, 'CENTER', self)
+end
 
-    frame:ClearAllPoints()
-    frame:SetScale(scale)
+--------------------------------------------------------------------------------
+-- Frame Visibility
+--------------------------------------------------------------------------------
 
-    if point then
-        frame:SetPoint(point, relFrame, relPoint, x * ratio, y * ratio)
+function Frame:ShowFrame()
+    self.sets.hidden = nil
+
+    self:SetAttribute('state-hidden', nil)
+    self:UpdateMouseoverWatch()
+    self:UpdateAlpha()
+
+    fireBarCallback(self, 'BAR_VISIBILITY_UPDATED', true)
+
+    self:ForLinked('ShowFrame')
+end
+
+function Frame:HideFrame()
+    self.sets.hidden = true
+
+    self:SetAttribute('state-hidden', true)
+    self:UpdateMouseoverWatch()
+    self:UpdateAlpha()
+
+    fireBarCallback(self, 'BAR_VISIBILITY_UPDATED', false)
+
+    self:ForLinked('HideFrame')
+end
+
+function Frame:ToggleFrame()
+    if self:FrameIsShown() then
+        self:HideFrame()
+    else
+        self:ShowFrame()
     end
 end
 
-function Frame:SetFrameScale(newScale, scaleAnchored)
-    newScale = tonumber(newScale) or 1
+function Frame:FrameIsShown()
+    return not self.sets.hidden
+end
 
-    self.sets.scale = newScale
+--------------------------------------------------------------------------------
+-- Display Conditions
+--------------------------------------------------------------------------------
 
-    setScaleInPlace(self, newScale)
-    self:SavePlacement()
+function Frame:GetDisplayConditions() end
 
-    if scaleAnchored then
-        self:ForAnchored('SetFrameScale', newScale, scaleAnchored)
+function Frame:UpdateDisplayConditions()
+    if InCombatLockdown() then
+        if not self.needsDisplayConditionUpdate then
+            self.needsDisplayConditionUpdate = true
+            EventUtil.RegisterOnceFrameEventAndCallback("PLAYER_REGEN_ENABLED", function()
+                self.needsDisplayConditionUpdate = nil
+
+                -- the frame may have been freed while we were waiting
+                if active[self.id] == self then
+                    self:UpdateDisplayConditions()
+                end
+            end)
+        end
+    else
+        local conditions = self:GetDisplayConditions()
+
+        if conditions and conditions ~= '' then
+            RegisterStateDriver(self, 'display', conditions)
+        else
+            UnregisterStateDriver(self, 'display')
+
+            if self:GetAttribute('state-display') then
+                self:SetAttribute('state-display', nil)
+            end
+        end
     end
 end
 
-function Frame:GetFrameScale()
-    return self.sets.scale or 1
+--------------------------------------------------------------------------------
+-- Display Conditions - User Set
+--------------------------------------------------------------------------------
+
+function Frame:SetUserDisplayConditions(states)
+    self.sets.showstates = states
+    self:UpdateUserDisplayConditions()
+end
+
+function Frame:GetUserDisplayConditions()
+    local states = self.sets.showstates
+
+    -- hack to convert [combat] into [combat]show;hide in case a user is using
+    -- the old style of showstates
+    if states then
+        if states:sub(#states) == ']' then
+            states = states .. 'show;hide'
+            self.sets.showstates = states
+        end
+    end
+
+    return states
+end
+
+function Frame:UpdateUserDisplayConditions()
+    local states = self:GetUserDisplayConditions()
+
+    if states and states ~= '' then
+        RegisterStateDriver(self, 'userDisplay', states)
+    else
+        UnregisterStateDriver(self, 'userDisplay')
+
+        if self:GetAttribute('state-userDisplay') then
+            self:SetAttribute('state-userDisplay', nil)
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Display Conditions - Override UI
+--------------------------------------------------------------------------------
+
+function Frame:SetShowInOverrideUI(enable)
+    self.sets.showInOverrideUI = enable and true
+
+    self:SetAttribute('state-showinoverrideui', enable)
+end
+
+function Frame:GetShowInOverrideUI()
+    return self.sets.showInOverrideUI
+end
+
+--------------------------------------------------------------------------------
+-- Display Conditions - Pet Battle UI
+--------------------------------------------------------------------------------
+
+function Frame:SetShowInPetBattleUI(enable)
+    self.sets.showInPetBattleUI = enable and true
+    self:SetAttribute('state-showinpetbattleui', enable)
+end
+
+function Frame:GetShowInPetBattleUI()
+    return self.sets.showInPetBattleUI
 end
 
 --------------------------------------------------------------------------------
@@ -343,7 +475,7 @@ function Frame:SetFadeMultiplier(alpha)
         self.sets.fadeAlpha = alpha
     end
 
-    self:UpdateWatched()
+    self:UpdateMouseoverWatch()
     self:UpdateAlpha()
 end
 
@@ -358,7 +490,7 @@ end
 function Frame:SetFadeInDelay(delay)
     delay = tonumber(delay) or 0
     self.sets.fadeInDelay = delay ~= 0 and delay
-    self:UpdateWatched()
+    self:UpdateMouseoverWatch()
 end
 
 function Frame:GetFadeInDelay()
@@ -368,7 +500,7 @@ end
 function Frame:SetFadeInDuration(duration)
     duration = tonumber(duration) or 0.1
     self.sets.fadeInDuration = duration ~= 0.1 and duration
-    self:UpdateWatched()
+    self:UpdateMouseoverWatch()
 end
 
 function Frame:GetFadeInDuration()
@@ -382,7 +514,7 @@ end
 function Frame:SetFadeOutDelay(delay)
     delay = tonumber(delay) or 0
     self.sets.fadeOutDelay = delay ~= 0 and delay
-    self:UpdateWatched()
+    self:UpdateMouseoverWatch()
 end
 
 function Frame:GetFadeOutDelay()
@@ -392,7 +524,7 @@ end
 function Frame:SetFadeOutDuration(duration)
     duration = tonumber(duration) or 0.1
     self.sets.fadeOutDuration = duration ~= 0.1 and duration
-    self:UpdateWatched()
+    self:UpdateMouseoverWatch()
 end
 
 function Frame:GetFadeOutDuration()
@@ -400,31 +532,13 @@ function Frame:GetFadeOutDuration()
 end
 
 --------------------------------------------------------------------------------
--- Mouseover
---------------------------------------------------------------------------------
-
-function Frame:UpdateWatched()
-    local watch = self:FrameIsShown()
-        and self:GetFadeMultiplier() < 1
-        and not (Addon:IsLinkedOpacityEnabled() and self:IsAnchored())
-
-    if watch then
-        Addon.FadeManager:Add(self)
-    else
-        Addon.FadeManager:Remove(self)
-    end
-end
-
---------------------------------------------------------------------------------
--- Fade Out Timing
+-- Expected Opacity
 --------------------------------------------------------------------------------
 
 function Frame:UpdateAlpha()
     self:SetAlpha(self:GetExpectedAlpha())
 
-    if Addon:IsLinkedOpacityEnabled() then
-        self:ForAnchored('UpdateAlpha')
-    end
+    self:ForLinked('UpdateAlpha')
 end
 
 -- returns the opacity value we expect the frame to be at in its current state
@@ -509,7 +623,23 @@ local function isFocus(frame)
 end
 
 function Frame:IsFocus()
-    return isFocus(self) or (Addon:IsLinkedOpacityEnabled() and self:IfAnchored('IsFocus'))
+    return isFocus(self) or (Addon:IsLinkedOpacityEnabled() and self:AnyDocked('IsFocus'))
+end
+
+--------------------------------------------------------------------------------
+-- Mouseover
+--------------------------------------------------------------------------------
+
+function Frame:UpdateMouseoverWatch()
+    local watch = self:FrameIsShown()
+        and self:GetFadeMultiplier() < 1
+        and not (Addon:IsLinkedOpacityEnabled() and self:IsDocked())
+
+    if watch then
+        Addon.FadeManager:Add(self)
+    else
+        Addon.FadeManager:Remove(self)
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -527,61 +657,13 @@ end
 function Frame:Fade(targetAlpha, delay, duration)
     Addon:Fade(self, targetAlpha, delay, duration)
 
-    if Addon:IsLinkedOpacityEnabled() then
-        self:ForAnchored('Fade', targetAlpha, delay, duration)
-    end
+    self:ForLinked('Fade', targetAlpha, delay, duration)
 end
 
 function Frame:StopFade()
     Addon:StopFade(self)
 
-    if Addon:IsLinkedOpacityEnabled() then
-        self:ForAnchored('StopFade')
-    end
-end
-
---------------------------------------------------------------------------------
--- Frame Visibility
---------------------------------------------------------------------------------
-
-function Frame:ShowFrame()
-    self.sets.hidden = nil
-
-    self:SetAttribute('state-hidden', nil)
-    self:UpdateWatched()
-    self:UpdateAlpha()
-
-    fireBarCallback(self, 'BAR_VISIBILITY_UPDATED', true)
-
-    if Addon:IsLinkedOpacityEnabled() then
-        self:ForAnchored('ShowFrame')
-    end
-end
-
-function Frame:HideFrame()
-    self.sets.hidden = true
-
-    self:SetAttribute('state-hidden', true)
-    self:UpdateWatched()
-    self:UpdateAlpha()
-
-    fireBarCallback(self, 'BAR_VISIBILITY_UPDATED', false)
-
-    if Addon:IsLinkedOpacityEnabled() then
-        self:ForAnchored('HideFrame')
-    end
-end
-
-function Frame:ToggleFrame()
-    if self:FrameIsShown() then
-        self:HideFrame()
-    else
-        self:ShowFrame()
-    end
-end
-
-function Frame:FrameIsShown()
-    return not self.sets.hidden
+    self:ForLinked('StopFade')
 end
 
 --------------------------------------------------------------------------------
@@ -598,143 +680,6 @@ function Frame:GetClickThrough()
 end
 
 function Frame:UpdateClickThrough()
-end
-
---------------------------------------------------------------------------------
--- Display Conditions - Override UI
---------------------------------------------------------------------------------
-
-function Frame:ShowInOverrideUI(enable)
-    self.sets.showInOverrideUI = enable and true
-
-    self:SetAttribute('state-showinoverrideui', enable)
-end
-
-function Frame:ShowingInOverrideUI()
-    return self.sets.showInOverrideUI
-end
-
---------------------------------------------------------------------------------
--- Display Conditions - Pet Battle UI
---------------------------------------------------------------------------------
-
-function Frame:ShowInPetBattleUI(enable)
-    self.sets.showInPetBattleUI = enable and true
-    self:SetAttribute('state-showinpetbattleui', enable)
-end
-
-function Frame:ShowingInPetBattleUI()
-    return self.sets.showInPetBattleUI
-end
-
---------------------------------------------------------------------------------
--- Child Frames
--- Just a simple helper for attaching a child element to the bar
---------------------------------------------------------------------------------
-
-function Frame:AttachChild(child)
-    -- blizzard managed frames: the ignore flag is only checked when a frame is
-    -- added to the manager, but UpdateManagedFrames (UIParent re-shown)
-    -- reparents everything already listed, so drop the frame from the list.
-    -- (RemoveManagedFrame would run the manager's layout on our stack.)
-    -- Done before the early return, as edit mode can re-list an attached frame.
-    local managed = child.layoutParent and child.layoutParent.showingFrames
-    if managed then
-        child.ignoreFramePositionManager = true
-
-        if managed[child] then
-            managed[child] = nil
-
-            -- listed frames are faded out when UIParent hides, and only listed
-            -- frames are faded back in
-            child:SetAlpha(1)
-        end
-    end
-
-    local _, relativeTo = child:GetPoint()
-    if relativeTo == self and child:GetParent() == self then
-        return
-    end
-
-    -- edit mode systems override SetPoint/ClearAllPoints, so use the base versions
-    local clearAllPoints = child.ClearAllPointsBase or child.ClearAllPoints
-    local setPoint = child.SetPointBase or child.SetPoint
-
-    child:SetParent(self)
-    clearAllPoints(child)
-    setPoint(child, 'CENTER', self)
-end
-
---------------------------------------------------------------------------------
--- Display Conditions
---------------------------------------------------------------------------------
-
-function Frame:GetDisplayConditions() end
-
-function Frame:UpdateDisplayConditions()
-    if InCombatLockdown() then
-        if not self.needsDisplayConditionUpdate then
-            self.needsDisplayConditionUpdate = true
-            EventUtil.RegisterOnceFrameEventAndCallback("PLAYER_REGEN_ENABLED", function()
-                self.needsDisplayConditionUpdate = nil
-
-                -- the frame may have been freed while we were waiting
-                if active[self.id] == self then
-                    self:UpdateDisplayConditions()
-                end
-            end)
-        end
-    else
-        local conditions = self:GetDisplayConditions()
-
-        if conditions and conditions ~= '' then
-            RegisterStateDriver(self, 'display', conditions)
-        else
-            UnregisterStateDriver(self, 'display')
-
-            if self:GetAttribute('state-display') then
-                self:SetAttribute('state-display', nil)
-            end
-        end
-    end
-end
-
---------------------------------------------------------------------------------
--- Display Conditions - User Set
---------------------------------------------------------------------------------
-
-function Frame:SetUserDisplayConditions(states)
-    self.sets.showstates = states
-    self:UpdateUserDisplayConditions()
-end
-
-function Frame:GetUserDisplayConditions()
-    local states = self.sets.showstates
-
-    -- hack to convert [combat] into [combat]show;hide in case a user is using
-    -- the old style of showstates
-    if states then
-        if states:sub(#states) == ']' then
-            states = states .. 'show;hide'
-            self.sets.showstates = states
-        end
-    end
-
-    return states
-end
-
-function Frame:UpdateUserDisplayConditions()
-    local states = self:GetUserDisplayConditions()
-
-    if states and states ~= '' then
-        RegisterStateDriver(self, 'userDisplay', states)
-    else
-        UnregisterStateDriver(self, 'userDisplay')
-
-        if self:GetAttribute('state-userDisplay') then
-            self:SetAttribute('state-userDisplay', nil)
-        end
-    end
 end
 
 --------------------------------------------------------------------------------
@@ -904,7 +849,52 @@ function Frame:RestorePosition()
 end
 
 --------------------------------------------------------------------------------
--- Anchoring
+-- Scaling
+--------------------------------------------------------------------------------
+
+-- scales the frame where it stands: its point's offset is in its own scaled
+-- units, so it's adjusted to keep the frame in place
+local function setScaleInPlace(frame, scale)
+    local oldScale = frame:GetScale() or 1
+
+    if Round(oldScale * 100) == Round(scale * 100) then
+        return
+    end
+
+    local ratio = 0
+    if scale ~= 0 and oldScale ~= 0 then
+        ratio = oldScale / scale
+    end
+
+    local point, relFrame, relPoint, x, y = frame:GetPoint()
+
+    frame:ClearAllPoints()
+    frame:SetScale(scale)
+
+    if point then
+        frame:SetPoint(point, relFrame, relPoint, x * ratio, y * ratio)
+    end
+end
+
+function Frame:SetFrameScale(newScale, scaleDocked)
+    newScale = tonumber(newScale) or 1
+
+    self.sets.scale = newScale
+
+    setScaleInPlace(self, newScale)
+    self:SavePlacement()
+
+    if scaleDocked then
+        self:ForDocked('SetFrameScale', newScale, scaleDocked)
+    end
+end
+
+function Frame:GetFrameScale()
+    return self.sets.scale or 1
+end
+
+--------------------------------------------------------------------------------
+-- Docking
 --------------------------------------------------------------------------------
 
 function Frame:SaveAnchor(relFrame, point, relPoint, x, y)
@@ -1047,9 +1037,9 @@ function Frame:RestoreAnchor()
     end
 end
 
-function Frame:ForAnchored(method, ...)
+function Frame:ForDocked(method, ...)
     for _, frame in pairs(active) do
-        if frame:IsAnchoredToFrame(self) then
+        if frame:IsDockedTo(self) then
             frame:MaybeCallMethod(method, ...)
         end
     end
@@ -1057,16 +1047,23 @@ end
 
 function Frame:SaveDockedPositions()
     for _, frame in pairs(active) do
-        if frame:IsAnchoredToFrame(self) then
+        if frame:IsDockedTo(self) then
             frame:SaveRelativePosition()
             frame:SaveDockedPositions()
         end
     end
 end
 
-function Frame:IfAnchored(method, ...)
+-- with linked opacity, bars docked to this one show, hide and fade with it
+function Frame:ForLinked(method, ...)
+    if Addon:IsLinkedOpacityEnabled() then
+        self:ForDocked(method, ...)
+    end
+end
+
+function Frame:AnyDocked(method, ...)
     for _, frame in pairs(active) do
-        if frame:IsAnchoredToFrame(self) then
+        if frame:IsDockedTo(self) then
             if frame:MaybeCallMethod(method, ...) then
                 return true
             end
@@ -1078,18 +1075,18 @@ end
 
 -- keeps them where they are on screen. their saved anchor stays, so they
 -- reattach if this frame comes back
-function Frame:DetachAnchored()
+function Frame:DetachDocked()
     for _, frame in pairs(active) do
-        if frame:IsAnchoredToFrame(self) then
+        if frame:IsDockedTo(self) then
             frame:SaveRelativePosition()
             frame:RestorePosition()
         end
     end
 end
 
-function Frame:ReattachAnchored()
+function Frame:ReattachDocked()
     for _, frame in pairs(active) do
-        if frame ~= self and frame:GetSavedAnchor() == self and not frame:IsAnchoredToFrame(self) then
+        if frame ~= self and frame:GetSavedAnchor() == self and not frame:IsDockedTo(self) then
             frame:RestoreAnchor()
         end
     end
@@ -1102,16 +1099,16 @@ end
 function Frame:GetDockHost()
     local relFrame = self:GetSavedAnchor()
 
-    if self:IsAnchoredToFrame(relFrame) then
+    if self:IsDockedTo(relFrame) then
         return relFrame
     end
 end
 
-function Frame:IsAnchored()
+function Frame:IsDocked()
     return self:GetDockHost() ~= nil
 end
 
-function Frame:IsAnchoredToFrame(frame)
+function Frame:IsDockedTo(frame)
     if frame == nil or frame == self then
         return false
     end
@@ -1129,7 +1126,7 @@ end
 --------------------------------------------------------------------------------
 -- Placement - drags, nudges, scaling and typed positions all save through
 -- SavePlacement, in whole screen pixels. snapping is worked out in config
--- mode (Dominos_Config/editMode/snap.lua), and handed to Stick
+-- mode (Dominos_Config/configMode/snap.lua), and handed to Place
 --------------------------------------------------------------------------------
 
 -- a region's rect in screen pixels, from the screen's bottom left
@@ -1189,7 +1186,7 @@ end
 -- either way, bars docked to it re-save theirs, since they moved too. fires
 -- once, for this bar
 function Frame:SavePlacement()
-    if not self:IsAnchored() then
+    if not self:IsDocked() then
         local left, bottom = self:GetPixelRect()
 
         if left then
@@ -1203,7 +1200,7 @@ function Frame:SavePlacement()
     end
 
     self:SaveDockedPositions()
-    self:UpdateWatched()
+    self:UpdateMouseoverWatch()
 
     -- with linked opacity, a bar that docked or undocked follows a new alpha
     self:UpdateAlpha()
@@ -1228,7 +1225,7 @@ end
 -- it was dropped: { left = pixels, bottom = pixels }, plus relFrame, point
 -- and relPoint to dock. it won't dock onto a bar that's been freed or is
 -- docked under this one (a stale snap), and lands at left, bottom instead
-function Frame:Stick(snap)
+function Frame:Place(snap)
     if snap and snap.relFrame and canDockOnto(self, snap.relFrame) then
         self:ClearAllPoints()
         self:SetPoint(snap.point, snap.relFrame, snap.relPoint)
@@ -1252,7 +1249,7 @@ function Frame:MoveByPixels(dx, dy)
         return false
     end
 
-    local wasDocked = self:IsAnchored()
+    local wasDocked = self:IsDocked()
     local parentWidth, parentHeight = self:GetParentPixelSize()
 
     self:ClearSavedAnchor()
@@ -1289,6 +1286,56 @@ function Frame:RestorePlacement()
     if not self:RestoreAnchor() then
         self:RestorePosition()
     end
+end
+
+--------------------------------------------------------------------------------
+-- Names
+--------------------------------------------------------------------------------
+
+function Frame:GetDisplayName()
+    return L.BarDisplayName:format(tostring(self.id):gsub('^%l', string.upper))
+end
+
+function Frame:GetDescription()
+    return
+end
+
+--------------------------------------------------------------------------------
+-- Draw Order
+--------------------------------------------------------------------------------
+
+function Frame:GetDisplayLayer()
+    return self.sets.displayLayer or 'MEDIUM'
+end
+
+function Frame:SetDisplayLayer(layer)
+    self.sets.displayLayer = layer
+    self:UpdateDisplayLayer()
+end
+
+function Frame:UpdateDisplayLayer()
+    local layer = self:GetDisplayLayer()
+
+    self:SetFrameStrata(layer)
+
+    fireBarCallback(self, 'BAR_DISPLAY_LAYER_UPDATED', layer)
+end
+
+function Frame:GetDisplayLevel()
+    return self.sets.displayLevel or 1
+end
+
+function Frame:SetDisplayLevel(level)
+    self.sets.displayLevel = tonumber(level) or 0
+    self:UpdateDisplayLevel()
+end
+
+function Frame:UpdateDisplayLevel()
+    local level = self:GetDisplayLevel()
+
+    self:SetFrameLevel(level)
+
+    fireBarCallback(self, 'BAR_DISPLAY_LEVEL_UPDATED', level)
 end
 
 --------------------------------------------------------------------------------
@@ -1363,53 +1410,7 @@ function Frame:ShowMenu()
 end
 
 --------------------------------------------------------------------------------
--- Display Information
---------------------------------------------------------------------------------
-
-function Frame:GetDisplayName()
-    return L.BarDisplayName:format(tostring(self.id):gsub('^%l', string.upper))
-end
-
-function Frame:GetDescription()
-    return
-end
-
-function Frame:GetDisplayLayer()
-    return self.sets.displayLayer or 'MEDIUM'
-end
-
-function Frame:SetDisplayLayer(layer)
-    self.sets.displayLayer = layer
-    self:UpdateDisplayLayer()
-end
-
-function Frame:UpdateDisplayLayer()
-    local layer = self:GetDisplayLayer()
-
-    self:SetFrameStrata(layer)
-
-    fireBarCallback(self, 'BAR_DISPLAY_LAYER_UPDATED', layer)
-end
-
-function Frame:GetDisplayLevel()
-    return self.sets.displayLevel or 1
-end
-
-function Frame:SetDisplayLevel(level)
-    self.sets.displayLevel = tonumber(level) or 0
-    self:UpdateDisplayLevel()
-end
-
-function Frame:UpdateDisplayLevel()
-    local level = self:GetDisplayLevel()
-
-    self:SetFrameLevel(level)
-
-    fireBarCallback(self, 'BAR_DISPLAY_LEVEL_UPDATED', level)
-end
-
---------------------------------------------------------------------------------
--- Metamethods
+-- Registry
 --------------------------------------------------------------------------------
 
 function Frame:Get(id)
@@ -1442,30 +1443,6 @@ function Frame:ForEach(method, ...)
     for _, frame in self:GetAll() do
         frame:MaybeCallMethod(method, ...)
     end
-end
-
-function Frame:All(method, ...)
-    for _, frame in self:GetAll() do
-        local func = self[method]
-
-        if type(func) == 'function' and not func(frame, ...) then
-            return false
-        end
-    end
-
-    return true
-end
-
-function Frame:Any(method, ...)
-    for _, frame in self:GetAll() do
-        local func = self[method]
-
-        if type(func) == 'function' and func(frame, ...) then
-            return true
-        end
-    end
-
-    return false
 end
 
 -- takes a frameId, and performs the specified action on that frame

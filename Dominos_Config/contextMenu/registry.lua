@@ -284,16 +284,16 @@ Controls.ShowInOverrideUICheck = {
     type = 'check',
     name = L.ShowInOverrideUI,
     available = 'CanShowInOverrideUI',
-    get = 'ShowingInOverrideUI',
-    set = 'ShowInOverrideUI'
+    get = 'GetShowInOverrideUI',
+    set = 'SetShowInOverrideUI'
 }
 
 Controls.ShowInPetBattleUICheck = {
     type = 'check',
     name = L.ShowInPetBattleUI,
     available = 'CanShowInPetBattleUI',
-    get = 'ShowingInPetBattleUI',
-    set = 'ShowInPetBattleUI'
+    get = 'GetShowInPetBattleUI',
+    set = 'SetShowInPetBattleUI'
 }
 
 -- headers in the Advanced panel that other menus insert controls next to

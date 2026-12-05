@@ -108,11 +108,11 @@ function CastBar:CanShowInPetBattleUI()
     return false
 end
 
-function CastBar:ShowingInOverrideUI()
+function CastBar:GetShowInOverrideUI()
     return true
 end
 
-function CastBar:ShowingInPetBattleUI()
+function CastBar:GetShowInPetBattleUI()
     return true
 end
 
