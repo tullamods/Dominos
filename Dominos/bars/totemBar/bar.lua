@@ -422,7 +422,7 @@ function TotemBar:UpdateFlyoutDirection()
 end
 
 TotemBar:Extend('Layout', TotemBar.UpdateFlyoutDirection)
-TotemBar:Extend('Stick', TotemBar.UpdateFlyoutDirection)
+TotemBar:Extend('OnPlaced', TotemBar.UpdateFlyoutDirection)
 
 --------------------------------------------------------------------------------
 -- Menu

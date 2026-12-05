@@ -6,9 +6,10 @@
 local _, Addon = ...
 local L = Addon:GetLocale()
 
-local GRID_SIZE_MINIMUM = 1
-local GRID_SIZE_MAXIMUM = 128
-local GRID_SIZE_STEP = 1
+-- the slider steps through every allowed spacing
+local GRID_SPACING_MINIMUM = Dominos.ALIGNMENT_GRID_MIN_SPACING
+local GRID_SPACING_MAXIMUM = Dominos.ALIGNMENT_GRID_MAX_SPACING
+local GRID_SPACING_STEP = Dominos.ALIGNMENT_GRID_SPACING_STEP
 
 local HelpDialog = CreateFrame('Frame', nil, nil, 'VerticalLayoutFrame'); HelpDialog:Hide()
 
@@ -20,7 +21,6 @@ function HelpDialog:OnLoad(owner)
     self:SetFrameStrata('FULLSCREEN_DIALOG')
     self:SetMovable(true)
     self:SetSize(396, 120)
-    self:SetPoint('TOP', 0, -24)
     self:SetScript('OnDragStart', self.OnDragStart)
     self:SetScript('OnDragStop', self.OnDragStop)
 
@@ -42,7 +42,9 @@ function HelpDialog:OnLoad(owner)
     local close = CreateFrame('Button', nil, self, 'UIPanelCloseButton')
     close:SetPoint('TOPRIGHT', 3, 4)
     close.ignoreInLayout = true
-    self.onCloseCallback = function() Addon:GetParent():SetLock(true); end
+    self.onCloseCallback = function()
+        Addon:GetParent():SetLock(true)
+    end
 
     local description = self:CreateFontString(nil, 'ARTWORK')
     description:SetFontObject('GameFontHighlight')
@@ -75,8 +77,8 @@ function HelpDialog:OnLoad(owner)
     slider:SetSize(170, 32)
 
     local rightLabel = MinimalSliderWithSteppersMixin.Label.Right
-    slider:Init(Dominos:GetAlignmentGridSize(), GRID_SIZE_MINIMUM, GRID_SIZE_MAXIMUM,
-        (GRID_SIZE_MAXIMUM - GRID_SIZE_MINIMUM) / GRID_SIZE_STEP,
+    slider:Init(Dominos:GetAlignmentGridSpacing(), GRID_SPACING_MINIMUM, GRID_SPACING_MAXIMUM,
+        (GRID_SPACING_MAXIMUM - GRID_SPACING_MINIMUM) / GRID_SPACING_STEP,
         { [rightLabel] = CreateMinimalSliderFormatter(rightLabel) })
 
     slider:EnableMouseWheel(true)
@@ -94,15 +96,18 @@ function HelpDialog:OnLoad(owner)
     end)
 
     slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-        Dominos:SetAlignmentGridSize(value)
+        Dominos:SetAlignmentGridSpacing(value)
     end, slider)
 
     slider:SetEnabled(checkbox:GetChecked())
 
+    self.GridCheck = checkbox
+    self.GridSpacing = slider
+
     local function showTooltip(owner)
         GameTooltip:SetOwner(owner, 'ANCHOR_RIGHT')
-        GameTooltip_SetTitle(GameTooltip, L.AlignmentGridSize)
-        GameTooltip_AddNormalLine(GameTooltip, L.AlignmentGridSizeTooltip)
+        GameTooltip_SetTitle(GameTooltip, L.AlignmentGridSpacing)
+        GameTooltip_AddNormalLine(GameTooltip, L.AlignmentGridSpacingTooltip)
         GameTooltip:Show()
     end
 
@@ -114,11 +119,34 @@ function HelpDialog:OnLoad(owner)
 
     -- the slider's own buttons and thumb are children, so hook each
     for _, region in ipairs({ slider, slider.Slider, slider.Back, slider.Forward }) do
-        region:HookScript('OnEnter', function() showTooltip(slider) end)
-        region:HookScript('OnLeave', function() hideTooltip(slider) end)
+        region:HookScript('OnEnter', function()
+            showTooltip(slider)
+        end)
+
+        region:HookScript('OnLeave', function()
+            hideTooltip(slider)
+        end)
     end
-    
+
+    -- settings can change while it's hidden, through profiles. hooked, since
+    -- the layout's OnShow runs a pending layout. it shows with config mode, and
+    -- doesn't keep where it was dragged, as Edit Mode's dialogs don't
+    self:HookScript('OnShow', self.ResetPosition)
+    self:HookScript('OnShow', self.Refresh)
     self:Show()
+end
+
+function HelpDialog:ResetPosition()
+    self:ClearAllPoints()
+    self:SetPoint('TOP', 0, -24)
+end
+
+function HelpDialog:Refresh()
+    local enabled = Dominos:GetAlignmentGridEnabled()
+
+    self.GridCheck:SetChecked(enabled)
+    self.GridSpacing:SetEnabled(enabled)
+    self.GridSpacing:SetValue(Dominos:GetAlignmentGridSpacing())
 end
 
 function HelpDialog:OnDragStart()

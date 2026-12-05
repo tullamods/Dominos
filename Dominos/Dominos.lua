@@ -299,9 +299,10 @@ function Addon:GetDatabaseDefaults()
                 rightClickUnit = "player"
             },
 
+            -- spacing in screen pixels, unset until picked (see
+            -- GetAlignmentGridSpacing). the old size (a line count) is ignored
             alignmentGrid = {
-                enabled = not self:IsGameType("standard"),
-                size = 8
+                enabled = not self:IsGameType("standard")
             },
 
             frames = {
@@ -929,22 +930,61 @@ function Addon:GetAlignmentGridEnabled()
     return self.db.profile.alignmentGrid.enabled and true
 end
 
--- alignment grid - size
-function Addon:SetAlignmentGridSize(size)
-    self.db.profile.alignmentGrid.size = tonumber(size)
-    self.callbacks:Fire('ALIGNMENT_GRID_SIZE_CHANGED', self:GetAlignmentGridSize())
+-- alignment grid - spacing, in screen pixels: any multiple of the step from
+-- the min to the max. nothing under 32: with an 8px snap range, a denser grid
+-- snaps everywhere, which is just rounding
+Addon.ALIGNMENT_GRID_MIN_SPACING = 32
+Addon.ALIGNMENT_GRID_MAX_SPACING = 256
+Addon.ALIGNMENT_GRID_SPACING_STEP = 2
+
+function Addon:IsAlignmentGridSpacing(spacing)
+    return type(spacing) == 'number'
+        and spacing >= self.ALIGNMENT_GRID_MIN_SPACING
+        and spacing <= self.ALIGNMENT_GRID_MAX_SPACING
+        and spacing % self.ALIGNMENT_GRID_SPACING_STEP == 0
 end
 
-function Addon:GetAlignmentGridSize()
-    return self.db.profile.alignmentGrid.size
+-- until one's picked, about 17-22 rows whatever the resolution
+local function getDefaultAlignmentGridSpacing()
+    local _, height = GetPhysicalScreenSize()
+
+    if height >= 1600 then
+        return 128
+    end
+
+    return 64
 end
 
--- alignment grid - scale
-function Addon:GetAlignmentGridScale()
-    -- due to changes in Dominos_Config\overlay\ui.lua to
-    -- function "DrawGrid", grid now displays with perfectly square subdivisions.
-    local gridScale = GetScreenHeight() / (Addon:GetAlignmentGridSize() * 2)
-    return gridScale, gridScale
+-- a typed 33 becomes 34, rather than falling back to the default
+function Addon:SetAlignmentGridSpacing(spacing)
+    spacing = tonumber(spacing)
+
+    if spacing then
+        local step = self.ALIGNMENT_GRID_SPACING_STEP
+
+        spacing = Round(spacing / step) * step
+        spacing = Clamp(spacing, self.ALIGNMENT_GRID_MIN_SPACING, self.ALIGNMENT_GRID_MAX_SPACING)
+    end
+
+    -- only a change is saved. a control showing the current spacing (the help
+    -- dialog's slider calls this when it's set to it) would otherwise save the
+    -- default, and the profile would stop following the resolution
+    if spacing == self:GetAlignmentGridSpacing() then
+        return
+    end
+
+    self.db.profile.alignmentGrid.spacing = spacing
+    self.callbacks:Fire('ALIGNMENT_GRID_SPACING_CHANGED', self:GetAlignmentGridSpacing())
+end
+
+function Addon:GetAlignmentGridSpacing()
+    local spacing = tonumber(self.db.profile.alignmentGrid.spacing)
+
+    if self:IsAlignmentGridSpacing(spacing) then
+        return spacing
+    end
+
+    return getDefaultAlignmentGridSpacing()
 end
 
 --------------------------------------------------------------------------------

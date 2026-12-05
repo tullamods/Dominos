@@ -32,7 +32,6 @@ L.EnterBindingMode = 'Горячие клавиши...'
 L.EnterConfigMode = 'Настройка панелей...'
 L.ActionBarSettings = 'Быстрая панель %d: настройки'
 L.ShowTooltips = 'Показать подсказки'
-L.StickyBars = 'Липкие панели'
 L.ShowMinimapButton = 'Показать иконку на миникарте'
 
 --totems

@@ -11,6 +11,7 @@ local NATIVE_BORDER_ATLAS = 'UI-HUD-ExperienceBar-Frame'
 local NATIVE_BACKGROUND_ATLAS = 'UI-HUD-ExperienceBar-Background'
 local NATIVE_DIVIDER_ATLAS = 'ui-hud-experiencebar-divider'
 local NATIVE_FONT = 'TextStatusBarText'
+local MIN_DIVIDER_WIDTH = 1
 
 -- the stock look for modes without fill art
 local PLAIN_TEXTURE = [[Interface\TargetingFrame\UI-StatusBar]]
@@ -570,20 +571,13 @@ function ProgressBar:GetSegmentCount()
 	return math.max(1, self.sets.numButtons)
 end
 
--- the room each segment gets, the gap between them in whole pixels (at least
--- one, if there's any), and the size of a pixel
 ---@return number segW
 ---@return number divW
 ---@return number pixel
 function ProgressBar:GetSegmentMetrics()
-	local pixel = PixelUtil.GetPixelToUIUnitFactor() / self:GetEffectiveScale()
+	local pixel = Dominos:PixelsToUI(self, 1)
 	local count = self:GetSegmentCount()
-
-	local divW = self:GetDividerWidth()
-	if divW > 0 then
-		divW = math.max(snapToPixel(divW, pixel), pixel)
-	end
-
+	local divW = math.max(snapToPixel(self:GetDividerWidth(), pixel), pixel)
 	local segW = (self:GetDesiredWidth() - (count - 1) * divW) / count
 	return segW, divW, pixel
 end
@@ -595,7 +589,7 @@ function ProgressBar:SetDividerWidth(width)
 end
 
 function ProgressBar:GetDividerWidth()
-	return math.max(self.sets.spacing or 0, 0)
+	return math.max(self.sets.spacing or MIN_DIVIDER_WIDTH, MIN_DIVIDER_WIDTH)
 end
 
 function ProgressBar:HasBorderArt()

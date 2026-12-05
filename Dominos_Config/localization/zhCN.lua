@@ -55,7 +55,6 @@ L.State_HARM = '敌对目标'
 L.State_HELP = '友方目标'
 L.State_NOTARGET = '无目标'
 L.State_SHIELD = "持盾"
-L.StickyBars = '粘附动作条'
 L.ThemeActionButtons = '启用动作条主题 (需要重载界面)'
 L.ThemeActionButtonsDesc = "启用时，对动作按钮应用一些自定义样式，未启用时，保持不变"
 L.Visibility = '可见性' --NOUSE

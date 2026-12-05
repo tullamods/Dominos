@@ -30,7 +30,13 @@ slots\pagePicker.lua
 slots\actionBook.lua
 options\general.lua
 options\profiles.lua
-overlay\ui.lua
-overlay\art.lua
-overlay\dragFrame.lua
-overlay\help.lua
+editMode\input.lua
+editMode\dragFrame\border.lua
+editMode\dragFrame\label.lua
+editMode\dragFrame\frame.lua
+editMode\barSnapshots.lua
+editMode\snap.lua
+editMode\shortNames.lua
+editMode\guides.lua
+editMode\ui.lua
+editMode\help.lua

@@ -10,6 +10,11 @@ function Addon:CreateHiddenFrame(...)
     return frame
 end
 
+-- screen pixels to the region's ui units
+function Addon:PixelsToUI(region, pixels)
+    return pixels * PixelUtil.GetPixelToUIUnitFactor() / region:GetEffectiveScale()
+end
+
 -- a context menu control that shows or hides one part of a bar that has
 -- Displaying(part) and SetDisplay(part, enable). its name is the key
 -- Display_<part>
@@ -144,7 +149,7 @@ do
     -- track the time the animation started playing
     -- this is so that we can figure out how long we've been delaying for
     local function animation_OnPlay(self)
-        self.start = _G.GetTime()
+        self.start = GetTime()
     end
 
     local function sequence_OnFinished(self)
@@ -195,7 +200,7 @@ do
                 -- animation already started, but is in the delay phase
                 -- so shorten the delay by however much time has gone by
                 if animation:IsDelaying() then
-                    delay = math.max(delay - (_G.GetTime() - animation.start), 0)
+                    delay = math.max(delay - (GetTime() - animation.start), 0)
                     -- we're already in the middle of a fade animation
                 elseif animation:IsPlaying() then
                     -- set delay to zero, as we don't want to pause in the

@@ -73,6 +73,24 @@ function Addon:IsGameType(...)
     return ParentAddon:IsGameType(...)
 end
 
+-- snap to whole pixels. mists, tbc, and vanilla lack it
+local function roundToPixels(region)
+    if region.SetRoundLayoutToNearestPixel then
+        region:SetRoundLayoutToNearestPixel(true)
+    end
+end
+
+-- a texture drawn at whole screen pixels, so edges stay sharp at any ui scale
+function Addon:CreateCrispTexture(parent, layer, subLevel)
+    local texture = parent:CreateTexture(nil, layer, nil, subLevel)
+
+    texture:SetSnapToPixelGrid(false)
+    texture:SetTexelSnappingBias(0)
+    roundToPixels(texture)
+
+    return texture
+end
+
 --------------------------------------------------------------------------------
 -- Exports
 --------------------------------------------------------------------------------

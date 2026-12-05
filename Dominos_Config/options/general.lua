@@ -140,6 +140,7 @@ Addon:AddOptionsPanelOptions("general", {
         {
             type = "toggle",
             name = L.LinkedOpacity,
+            desc = L.LinkedOpacityTooltip,
             get = function()
                 return ParentAddon:IsLinkedOpacityEnabled()
             end,

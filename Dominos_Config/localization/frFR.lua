@@ -42,7 +42,6 @@ L.EnterBindingMode = 'Raccourcis...'
 L.EnterConfigMode = 'Configuration...'
 L.ActionBarSettings = 'R\195\169glages barre d\'action %d'
 L.ShowTooltips = 'Montrer infobulles des boutons'
-L.StickyBars = 'Barres autocollantes'
 L.ShowMinimapButton = 'Montrer le bouton Minimap'
 
 L.Width = 'Largeur'

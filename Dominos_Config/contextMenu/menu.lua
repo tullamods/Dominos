@@ -8,7 +8,8 @@ local AddonName, Addon = ...
 local ParentAddon = Addon:GetParent()
 local ConfigLocale = Addon:GetLocale()
 
-local CONTENT_WIDTH, CONTENT_HEIGHT = 280, 410
+local CONTENT_WIDTH = 280
+local CONTENT_HEIGHT = 410
 local SECTION_PADDING = 8
 
 local menus = {} -- bar -> its menu
@@ -132,8 +133,10 @@ end
 -- scrolls the panel just far enough to show a control
 function MenuMixin:ScrollIntoView(control)
     local scroll = self.Settings
-    local top, bottom = scroll:GetTop(), scroll:GetBottom()
-    local controlTop, controlBottom = control:GetTop(), control:GetBottom()
+    local top = scroll:GetTop()
+    local bottom = scroll:GetBottom()
+    local controlTop = control:GetTop()
+    local controlBottom = control:GetBottom()
 
     -- nothing to go by until the layout has run
     if not (top and bottom and controlTop and controlBottom) then
@@ -262,35 +265,20 @@ end
 -- space between the menu and its bar
 local MENU_GAP = 4
 
--- beside the bar, so it doesn't cover it: left, right, below, then above,
--- whichever fits first. if none do, the side with the most room
-function MenuMixin:Anchor()
-    local bar = self.owner
-
-    -- the bar's rect, in UIParent's units like the menu's
-    local ratio = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local left = bar:GetLeft() * ratio
-    local right = bar:GetRight() * ratio
-    local top = bar:GetTop() * ratio
-    local bottom = bar:GetBottom() * ratio
-
-    -- sized now, not on the next frame, so it can be measured
-    self:Layout()
-
-    local width = self:GetWidth()
-    local height = self:GetHeight()
-    local screenWidth = UIParent:GetWidth()
-    local screenHeight = UIParent:GetHeight()
-
-    -- along the bar's side, kept on screen
+-- the top left for a width x height box beside the rect (left, right, top,
+-- bottom), gap away, inside a screenWidth x screenHeight screen. tries left,
+-- right, below, then above, and takes the first that fits without covering
+-- the rect. if none do, the side with the most room
+local function placeBeside(left, right, top, bottom, width, height, gap, screenWidth, screenHeight)
+    -- along the rect's side, kept on screen
     local alignedTop = Clamp(top, height, screenHeight)
     local alignedLeft = Clamp(left, 0, screenWidth - width)
 
     local sides = {
-        { room = left - MENU_GAP, needed = width, x = left - MENU_GAP - width, y = alignedTop },
-        { room = screenWidth - right - MENU_GAP, needed = width, x = right + MENU_GAP, y = alignedTop },
-        { room = bottom - MENU_GAP, needed = height, x = alignedLeft, y = bottom - MENU_GAP },
-        { room = screenHeight - top - MENU_GAP, needed = height, x = alignedLeft, y = top + MENU_GAP + height }
+        { room = left - gap, needed = width, x = left - gap - width, y = alignedTop },
+        { room = screenWidth - right - gap, needed = width, x = right + gap, y = alignedTop },
+        { room = bottom - gap, needed = height, x = alignedLeft, y = bottom - gap },
+        { room = screenHeight - top - gap, needed = height, x = alignedLeft, y = top + gap + height }
     }
 
     local best = sides[1]
@@ -306,9 +294,32 @@ function MenuMixin:Anchor()
         end
     end
 
+    return best.x, best.y
+end
+
+-- beside the bar, gap away, so it doesn't cover it: left, right, below, then
+-- above, whichever fits first. if none do, the side with the most room
+function MenuMixin:Anchor()
+    -- sized now, not on the next frame, so it can be measured
+    self:Layout()
+
+    -- the bar's rect, in UIParent's units like the menu's
+    local bar = self.owner
+    local ratio = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left = bar:GetLeft() * ratio
+    local right = bar:GetRight() * ratio
+    local top = bar:GetTop() * ratio
+    local bottom = bar:GetBottom() * ratio
+
+    local x, y = placeBeside(
+        left, right, top, bottom,
+        self:GetWidth(), self:GetHeight(), MENU_GAP,
+        UIParent:GetWidth(), UIParent:GetHeight()
+    )
+
     -- clamped to the screen, so the fallback side can still overlap the bar
     self:ClearAllPoints()
-    self:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', best.x, best.y)
+    self:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', x, y)
 end
 
 -- always starts on the first panel

@@ -4,6 +4,7 @@
 -- also be plain values. softLimits is explained in controls/slider.lua
 
 local _, Addon = ...
+local ParentAddon = Addon:GetParent()
 local L = Addon:GetLocale()
 
 local MAX_BAR_HEIGHT_PIXELS = 64
@@ -55,7 +56,7 @@ local function toPixels(bar, uiUnits)
 end
 
 local function fromPixels(bar, pixels)
-    return pixels * PixelUtil.GetPixelToUIUnitFactor() / bar:GetEffectiveScale()
+    return ParentAddon:PixelsToUI(bar, pixels)
 end
 
 local Controls = {}
