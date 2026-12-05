@@ -26,12 +26,12 @@ local FLASH_SECONDS = 0.5
 -- cursor's left it (nudging moves the bar out from under the cursor)
 local NUDGE_WINDOW_SECONDS = 1
 
-local OverlayUI = Addon:NewModule('OverlayUI', 'AceEvent-3.0')
+local ConfigModeUI = Addon:NewModule('ConfigModeUI', 'AceEvent-3.0')
 
 -- edit mode's state. nothing keeps a copy, and its writers (State, below)
 -- mark the overlay dirty. times are GetTime()'s, and OnUpdate ends what's run
 -- out
-OverlayUI.state = {
+ConfigModeUI.state = {
     -- the bar under the cursor, as OnEnter, OnLeave and cycling report it.
     -- kept up through drags and nudges, so nothing has to look it up after
     pointed = nil,
@@ -54,18 +54,18 @@ OverlayUI.state = {
 -- a drag frame per bar while shown, sorted by bar id (see AcquireDragFrames).
 -- the pool holds them, this keeps the order. filled once per session, as are
 -- the two below
-OverlayUI.activeDragFrames = {}
+ConfigModeUI.activeDragFrames = {}
 
 -- each drag frame's bar snapshot, in the same order, and by bar. the refresh
 -- refills them
-OverlayUI.barSnapshots = {}
-OverlayUI.barSnapshotsByBar = {}
+ConfigModeUI.barSnapshots = {}
+ConfigModeUI.barSnapshotsByBar = {}
 
 --------------------------------------------------------------------------------
 -- Events
 --------------------------------------------------------------------------------
 
-function OverlayUI:OnInitialize()
+function ConfigModeUI:OnInitialize()
     -- the backdrop, darkening the screen, and the grid on it. the one thing
     -- that fades, and so not the overlay's: colors painted inside an alpha
     -- animation can stay on screen as they were (a border piece kept a seam's
@@ -166,7 +166,7 @@ function OverlayUI:OnInitialize()
     Addon.HelpDialog:OnLoad(self.frame)
 end
 
-function OverlayUI:OnEnable()
+function ConfigModeUI:OnEnable()
     self:RegisterEvent('PLAYER_REGEN_DISABLED')
 
     -- pixel sizes change with the ui scale and resolution, even when UIParent's
@@ -197,13 +197,13 @@ function OverlayUI:OnEnable()
     self:SetVisible(not (ParentAddon:Locked() or InCombatLockdown()))
 end
 
-function OverlayUI:OnShow()
+function ConfigModeUI:OnShow()
     self.retryUntil = nil
     self:AcquireDragFrames()
     self:MarkDirty()
 end
 
-function OverlayUI:OnHide()
+function ConfigModeUI:OnHide()
     self:StopInteractions()
     self:ReleaseDragFrames()
 end
@@ -211,7 +211,7 @@ end
 -- the overlay's clock, while it's shown, so hiding stops everything that
 -- runs. windows that have run out end, bars made or freed get drag frames, and
 -- a drag follows the cursor. redrawing is next frame's (see MarkDirty)
-function OverlayUI:OnUpdate()
+function ConfigModeUI:OnUpdate()
     local state = self.state
     local now = GetTime()
 
@@ -233,19 +233,19 @@ function OverlayUI:OnUpdate()
 end
 
 -- bars with their menu open are being edited
-function OverlayUI:CONTEXT_MENU_SHOWN(_, bar)
+function ConfigModeUI:CONTEXT_MENU_SHOWN(_, bar)
     self:SetSelected(bar, true)
 end
 
-function OverlayUI:CONTEXT_MENU_HIDDEN(_, bar)
+function ConfigModeUI:CONTEXT_MENU_HIDDEN(_, bar)
     self:SetSelected(bar, false)
 end
 
-function OverlayUI:CONFIG_MODE_ENABLED()
+function ConfigModeUI:CONFIG_MODE_ENABLED()
     self:SetVisible(not InCombatLockdown())
 end
 
-function OverlayUI:CONFIG_MODE_DISABLED()
+function ConfigModeUI:CONFIG_MODE_DISABLED()
     -- menus belong to config mode. left open, they could change bars in combat
     Addon.ContextMenus:CloseAll()
     self:SetVisible(false)
@@ -256,19 +256,19 @@ end
 -- lockdown, while protected calls still work. hiding stops interactions,
 -- which drops a dragged bar as letting go would, snap and all. then lock,
 -- which closes the menus
-function OverlayUI:PLAYER_REGEN_DISABLED()
+function ConfigModeUI:PLAYER_REGEN_DISABLED()
     self:SetVisible(false)
 
     ParentAddon:SetLock(true)
 end
 
-function OverlayUI:LAYOUT_LOADED()
+function ConfigModeUI:LAYOUT_LOADED()
     if not (ParentAddon:Locked() or InCombatLockdown()) then
         self.frame:Show()
     end
 end
 
-function OverlayUI:LAYOUT_UNLOADED()
+function ConfigModeUI:LAYOUT_UNLOADED()
     self.frame:Hide()
 end
 
@@ -277,7 +277,7 @@ end
 --------------------------------------------------------------------------------
 
 -- the overlay at once, and the backdrop fading
-function OverlayUI:SetVisible(visible)
+function ConfigModeUI:SetVisible(visible)
     self.frame:SetShown(visible)
 
     if visible then
@@ -289,7 +289,7 @@ function OverlayUI:SetVisible(visible)
 end
 
 --------------------------------------------------------------------------------
--- State - the only writers of OverlayUI.state, with dragging's and cycling's
+-- State - the only writers of ConfigModeUI.state, with dragging's and cycling's
 -- in their sections. each marks dirty, and the refresh copies what it needs
 -- into the bar snapshots. anything that writes pointed, nudge or drag ends
 -- with UpdateHovered
@@ -298,7 +298,7 @@ end
 -- the dragged bar, else the nudged one, else the one under the cursor. the
 -- keys follow hover, so a held one stops rather than carry on with another
 -- bar, and with nothing hovered they go back to the game
-function OverlayUI:UpdateHovered()
+function ConfigModeUI:UpdateHovered()
     local state = self.state
     local hovered = state.drag and state.drag.bar or state.nudge.bar or state.pointed
 
@@ -313,13 +313,13 @@ function OverlayUI:UpdateHovered()
 end
 
 -- the cursor came onto a bar, or off every bar (nil)
-function OverlayUI:SetPointed(bar)
+function ConfigModeUI:SetPointed(bar)
     self.state.pointed = bar
     self:UpdateHovered()
 end
 
 -- only if it's on bar, so the bar a cycle moved off can't clear it
-function OverlayUI:ClearPointed(bar)
+function ConfigModeUI:ClearPointed(bar)
     if self.state.pointed == bar then
         self:SetPointed(nil)
     end
@@ -341,7 +341,7 @@ end
 -- moves the bar, and starts or restarts its window, so it keeps hover once
 -- the move takes it out from under the cursor. the move marks dirty. not mid
 -- drag, where it would fight StartMoving
-function OverlayUI:NudgeBar(bar, dx, dy)
+function ConfigModeUI:NudgeBar(bar, dx, dy)
     if not bar or self.state.drag then
         return
     end
@@ -358,14 +358,14 @@ end
 
 -- the window ran out (OnUpdate), or a drag or cycle took over: hover goes
 -- back to the bar under the cursor
-function OverlayUI:StopNudging()
+function ConfigModeUI:StopNudging()
     self.state.nudge.bar = nil
     self:UpdateHovered()
 end
 
 -- only the menu events call this, and StopInteractions leaves it alone:
 -- menus close on their own
-function OverlayUI:SetSelected(bar, selected)
+function ConfigModeUI:SetSelected(bar, selected)
     self.state.selected[bar] = selected or nil
     self:MarkDirty()
 end
@@ -373,7 +373,7 @@ end
 -- feedback on a change: text on the bar's label for a moment. preview leaves
 -- its fill off too, so the change (opacity) shows. one at a time, so a new
 -- one replaces it and restarts the time. OnUpdate stops it once that's up
-function OverlayUI:StartFlash(bar, text, preview)
+function ConfigModeUI:StartFlash(bar, text, preview)
     local flash = self.state.flash
 
     flash.bar = bar
@@ -384,7 +384,7 @@ function OverlayUI:StartFlash(bar, text, preview)
     self:MarkDirty()
 end
 
-function OverlayUI:StopFlash()
+function ConfigModeUI:StopFlash()
     local flash = self.state.flash
 
     if flash.bar then
@@ -397,7 +397,7 @@ end
 -- hiding (combat included), or bars recreated: what's under way stops, a drag
 -- as letting go would, and nothing's hovered. the drag first, since dropping
 -- a bar flashes where it landed
-function OverlayUI:StopInteractions()
+function ConfigModeUI:StopInteractions()
     self:StopDrag()
     self:StopFlash()
     self:StopNudging()
@@ -439,7 +439,7 @@ local function getDragPositionText(bar, snap)
 end
 
 -- the bar becomes the hovered one, and any nudge window ends
-function OverlayUI:StartDrag(bar)
+function ConfigModeUI:StartDrag(bar)
     if self.state.drag then
         return
     end
@@ -462,7 +462,7 @@ end
 -- modifier changes. the first real move takes the bar out of its group, and
 -- not before, so a click on a docked bar doesn't split it for a frame. after
 -- that the snap guides and position follow the cursor, outside the refresh
-function OverlayUI:UpdateDrag()
+function ConfigModeUI:UpdateDrag()
     local drag = self.state.drag
     local x, y = GetCursorPosition()
     local skipSnap = IsModifiedClick('DOMINOS_IGNORE_STICKY_FRAMES')
@@ -494,7 +494,7 @@ end
 -- that didn't move it doesn't snap or dock it, but stopping re-anchors it to
 -- its parent, so it gets back what it had. then hover goes back to the
 -- pointed bar
-function OverlayUI:StopDrag()
+function ConfigModeUI:StopDrag()
     local drag = self.state.drag
     if not drag then
         return
@@ -506,7 +506,7 @@ function OverlayUI:StopDrag()
     bar:StopMovingOrSizing()
 
     if hasDragMoved(drag) then
-        bar:Stick(self:GetDragSnap(bar))
+        bar:Place(self:GetDragSnap(bar))
         self:StartFlash(bar, getPositionText(bar))
     else
         bar:RestorePlacement()
@@ -528,7 +528,7 @@ end
 -- what the dragged bar can snap to: other bars' snapshots, and the screen's
 -- and grid's lines. read fresh, since the last refresh may not have run since
 -- something moved. a refresh mid drag keeps the bar snapshots current
-function OverlayUI:GatherDragTargets(bar)
+function ConfigModeUI:GatherDragTargets(bar)
     self:ReadBarSnapshots()
 
     local dragged = self:GetBarSnapshot(bar)
@@ -565,7 +565,7 @@ end
 
 -- where the dragged bar would snap if dropped now, or nothing: Sticky Bars
 -- off, the skip modifier (alt) held, or nothing in reach
-function OverlayUI:GetDragSnap(bar)
+function ConfigModeUI:GetDragSnap(bar)
     if not ParentAddon:Sticky() or IsModifiedClick('DOMINOS_IGNORE_STICKY_FRAMES') then
         return
     end
@@ -588,7 +588,7 @@ end
 -- themselves. the bar's events mark dirty, and a flash shows what changed
 --------------------------------------------------------------------------------
 
-function OverlayUI:ToggleBarShown(bar)
+function ConfigModeUI:ToggleBarShown(bar)
     if bar:FrameIsShown() then
         bar:HideFrame()
         self:StartFlash(bar, L.Hidden)
@@ -600,14 +600,14 @@ end
 
 -- a step up or down (direction 1 or -1). the bar shows without its fill for
 -- a moment, so the change can be seen
-function OverlayUI:StepBarOpacity(bar, direction)
+function ConfigModeUI:StepBarOpacity(bar, direction)
     local opacity = Clamp(bar:GetFrameAlpha() + OPACITY_STEP * direction, 0, 1)
 
     bar:SetFrameAlpha(opacity)
     self:StartFlash(bar, ('%s %s'):format(FormatPercentage(opacity, true), OPACITY), true)
 end
 
-function OverlayUI:OpenBarMenu(bar)
+function ConfigModeUI:OpenBarMenu(bar)
     bar:ShowMenu()
 end
 
@@ -615,7 +615,7 @@ end
 -- Actions
 --------------------------------------------------------------------------------
 
-function OverlayUI:FadeIn()
+function ConfigModeUI:FadeIn()
     if self.fadeOutSequence:IsPlaying() then
         self.fadeOutSequence:Stop()
     end
@@ -625,7 +625,7 @@ function OverlayUI:FadeIn()
     end
 end
 
-function OverlayUI:FadeOut()
+function ConfigModeUI:FadeOut()
     if self.fadeInSequence:IsPlaying() then
         self.fadeInSequence:Stop()
     end
@@ -638,7 +638,7 @@ end
 -- something changed that can touch more than one bar's overlay (a move, a
 -- dock, hiding, a resize, hover). they're all redrawn next frame, once,
 -- however many changes came in. harmless while hidden: showing marks it too
-function OverlayUI:MarkDirty()
+function ConfigModeUI:MarkDirty()
     if self.dirty then
         return
     end
@@ -650,7 +650,7 @@ end
 -- a bar was made or freed. the next OnUpdate rebuilds the drag frames, once
 -- the change is done: this fires partway through a module unloading or
 -- loading its bars. harmless while hidden: showing acquires them anyway
-function OverlayUI:MarkBarsChanged()
+function ConfigModeUI:MarkBarsChanged()
     self.barsChanged = true
 end
 
@@ -676,7 +676,7 @@ end
 
 -- read every bar, work out the groups, and draw every drag frame from those.
 -- a redraw that comes due once hidden does nothing
-function OverlayUI:Refresh()
+function ConfigModeUI:Refresh()
     self.dirty = false
 
     if not self.frame:IsShown() then
@@ -697,7 +697,7 @@ end
 
 -- fill every bar snapshot from its bar and the state, and link each to its
 -- host. returns whether every bar had a rect
-function OverlayUI:ReadBarSnapshots()
+function ConfigModeUI:ReadBarSnapshots()
     local barSnapshots = self.barSnapshots
     local state = self.state
     local flash = state.flash
@@ -741,7 +741,7 @@ end
 -- a bar just created or shown can have no rect yet, so refresh again next
 -- frame. for RETRY_SECONDS, but no longer, so a rect that never comes can't
 -- refresh forever
-function OverlayUI:RetryIfUnresolved(resolved)
+function ConfigModeUI:RetryIfUnresolved(resolved)
     if resolved then
         self.retryUntil = nil
         return
@@ -770,7 +770,7 @@ local function compareLevels(a, b)
     return a:GetBaseFrameLevel() > b:GetBaseFrameLevel()
 end
 
-function OverlayUI:GetDragFramesUnderCursor()
+function ConfigModeUI:GetDragFramesUnderCursor()
     wipe(stack)
 
     for _, dragFrame in ipairs(self.activeDragFrames) do
@@ -784,7 +784,7 @@ function OverlayUI:GetDragFramesUnderCursor()
     return stack
 end
 
-function OverlayUI:CountDragFramesUnderCursor()
+function ConfigModeUI:CountDragFramesUnderCursor()
     return #self:GetDragFramesUnderCursor()
 end
 
@@ -792,7 +792,7 @@ end
 -- one, and so the hovered one, which raises it, and takes the tooltip. moving
 -- off it puts it back. ends any nudge window. not mid drag, which keeps hover
 -- on the dragged bar
-function OverlayUI:CycleBarsUnderCursor(delta)
+function ConfigModeUI:CycleBarsUnderCursor(delta)
     if self.state.drag then
         return
     end
@@ -827,13 +827,13 @@ end
 --------------------------------------------------------------------------------
 
 -- the keys it doesn't use pass through
-function OverlayUI:OnKeyDown(key)
+function ConfigModeUI:OnKeyDown(key)
     self.keyboardFrame:SetPropagateKeyboardInput(not self.nudgeKeys:KeyDown(key))
 end
 
 -- key ups always pass through, or the game could miss one for a key it saw
 -- go down (say, walking before hovering a bar) and keep moving
-function OverlayUI:OnKeyUp(key)
+function ConfigModeUI:OnKeyUp(key)
     self.keyboardFrame:SetPropagateKeyboardInput(true)
     self.nudgeKeys:KeyUp(key)
 end
@@ -862,7 +862,7 @@ end
 -- a pooled frame can come back on a different bar than last time, so its bar
 -- snapshot is reset onto the new one. nothing reads its old size: drawing goes
 -- by the bar snapshot
-function OverlayUI:AcquireDragFrames()
+function ConfigModeUI:AcquireDragFrames()
     local activeDragFrames = self.activeDragFrames
 
     for _, bar in ParentAddon.Frame:GetAll() do
@@ -888,7 +888,7 @@ function OverlayUI:AcquireDragFrames()
     self:UpdateShortNames()
 end
 
-function OverlayUI:ReleaseDragFrames()
+function ConfigModeUI:ReleaseDragFrames()
     self.dragFramePool:ReleaseAll()
     wipe(self.activeDragFrames)
     wipe(self.barSnapshots)
@@ -896,8 +896,8 @@ function OverlayUI:ReleaseDragFrames()
 end
 
 -- bars were made or freed while shown. what's under way stops first, so a
--- drag ends on the bars it started with (Stick won't dock onto a freed one)
-function OverlayUI:RebuildDragFrames()
+-- drag ends on the bars it started with (Place won't dock onto a freed one)
+function ConfigModeUI:RebuildDragFrames()
     self:StopInteractions()
     self:ReleaseDragFrames()
     self:AcquireDragFrames()
@@ -906,7 +906,7 @@ end
 
 -- short names have to differ from every other bar's, so they're worked out
 -- together
-function OverlayUI:UpdateShortNames()
+function ConfigModeUI:UpdateShortNames()
     local activeDragFrames = self.activeDragFrames
     local names = {}
 
@@ -923,7 +923,7 @@ end
 
 -- the bar as the last refresh read it, or nothing for a frame that isn't a
 -- bar
-function OverlayUI:GetBarSnapshot(bar)
+function ConfigModeUI:GetBarSnapshot(bar)
     return self.barSnapshotsByBar[bar]
 end
 
@@ -931,4 +931,4 @@ end
 -- exports
 --------------------------------------------------------------------------------
 
-Addon.OverlayUI = OverlayUI
+Addon.ConfigModeUI = ConfigModeUI

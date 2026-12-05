@@ -1,5 +1,5 @@
 --------------------------------------------------------------------------------
--- Bar Snapshots - each bar as OverlayUI's refresh read it (its rect, shown,
+-- Bar Snapshots - each bar as ConfigModeUI's refresh read it (its rect, shown,
 -- hovered, selected, previewed, what it's attached to), and what follows from
 -- that: docked groups, and where the bars in them touch. Build fills the
 -- outputs from the inputs, and keeps nothing between calls
@@ -203,7 +203,7 @@ local function outlinesMerge(barSnapshot, other)
 end
 
 -- docking counts every bar, shown or hidden, since a hidden host still moves
--- its group. bar snapshots come in a fixed order (OverlayUI sorts them by bar
+-- its group. bar snapshots come in a fixed order (ConfigModeUI sorts them by bar
 -- id), since the later of two bars draws their seam
 function BarSnapshots:Build(barSnapshots)
     local hovered

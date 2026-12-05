@@ -255,7 +255,7 @@ function Guides:ShowSnap(snap)
 end
 
 -- lining up with a bar doesn't dock, so that only gets the guide. snap
--- targets are bar snapshots (see OverlayUI:GatherDragTargets), so the outline
+-- targets are bar snapshots (see ConfigModeUI:GatherDragTargets), so the outline
 -- is sized from one, and dashed for a ghost, as its drag frame is
 function Guides:ShowSnapTarget(barSnapshot)
     local snapTarget = self.snapTarget

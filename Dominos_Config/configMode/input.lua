@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
 -- Input - the nudge keys: which keys nudge the hovered bar, and repeating held
--- ones. one set, on OverlayUI, so there's no doubt which bar they move
+-- ones. one set, on ConfigModeUI, so there's no doubt which bar they move
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

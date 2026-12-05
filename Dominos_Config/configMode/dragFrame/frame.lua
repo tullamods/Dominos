@@ -122,7 +122,7 @@ function DragFrame:OnLoad(parent)
     frame:SetScript('OnMouseDown', function(_, button) self:OnMouseDown(button) end)
     frame:SetScript('OnMouseUp', function(_, button) self:OnMouseUp(button) end)
     frame:SetScript('OnMouseWheel', function(_, delta) self:OnMouseWheel(delta) end)
-    frame:SetScript('OnSizeChanged', function() Addon.OverlayUI:MarkDirty() end)
+    frame:SetScript('OnSizeChanged', function() Addon.ConfigModeUI:MarkDirty() end)
     frame.UpdateTooltip = function() self:UpdateTooltip() end
 
     self.frame = frame
@@ -135,9 +135,9 @@ function DragFrame:OnLoad(parent)
 
     self.label = Addon:CreateDragFrameLabel(frame)
 
-    -- the bar as OverlayUI's refresh read it, and its group (see
+    -- the bar as ConfigModeUI's refresh read it, and its group (see
     -- barSnapshots.lua). kept here so it pools with the frame, but only
-    -- OverlayUI writes it. Render draws from it alone, never from the drag
+    -- ConfigModeUI writes it. Render draws from it alone, never from the drag
     -- frame's own rect
     self.barSnapshot = Addon.BarSnapshots:Create()
 end
@@ -156,7 +156,7 @@ function DragFrame:OnOwnerChanged(owner)
         return
     end
 
-    -- OverlayUI sets the short name, as it has to differ from every other bar's
+    -- ConfigModeUI sets the short name, as it has to differ from every other bar's
     self.name = owner:GetDisplayName()
     self.shortName = nil
 
@@ -167,7 +167,7 @@ function DragFrame:OnOwnerChanged(owner)
 end
 
 --------------------------------------------------------------------------------
--- Mouse - what it does to the bar goes through OverlayUI's bar actions
+-- Mouse - what it does to the bar goes through ConfigModeUI's bar actions
 --------------------------------------------------------------------------------
 
 -- the modified click held while dragging to drop without snapping (alt,
@@ -184,21 +184,21 @@ end
 function DragFrame:OnClick(button)
     if button == 'RightButton' then
         if IsModifierKeyDown() then
-            Addon.OverlayUI:ToggleBarShown(self.owner)
+            Addon.ConfigModeUI:ToggleBarShown(self.owner)
         else
-            Addon.OverlayUI:OpenBarMenu(self.owner)
+            Addon.ConfigModeUI:OpenBarMenu(self.owner)
         end
     elseif button == 'LeftButton' then
         if isMenuClick() then
-            Addon.OverlayUI:OpenBarMenu(self.owner)
+            Addon.ConfigModeUI:OpenBarMenu(self.owner)
         end
     elseif button == 'MiddleButton' then
-        Addon.OverlayUI:ToggleBarShown(self.owner)
+        Addon.ConfigModeUI:ToggleBarShown(self.owner)
     end
 end
 
 function DragFrame:OnEnter()
-    Addon.OverlayUI:SetPointed(self.owner)
+    Addon.ConfigModeUI:SetPointed(self.owner)
     self:ShowTooltip()
 end
 
@@ -207,7 +207,7 @@ function DragFrame:OnLeave()
         GameTooltip:Hide()
     end
 
-    Addon.OverlayUI:ClearPointed(self.owner)
+    Addon.ConfigModeUI:ClearPointed(self.owner)
 end
 
 function DragFrame:ShowTooltip()
@@ -239,7 +239,7 @@ function DragFrame:UpdateTooltip()
 
     GameTooltip_AddInstructionLine(tooltip, L.KeyboardMovementTip)
 
-    if Addon.OverlayUI:CountDragFramesUnderCursor() > 1 then
+    if Addon.ConfigModeUI:CountDragFramesUnderCursor() > 1 then
         GameTooltip_AddInstructionLine(tooltip, L.CycleBarsTip)
     end
 
@@ -256,14 +256,14 @@ end
 
 function DragFrame:OnMouseDown(button)
     if button == 'LeftButton' and not isMenuClick() then
-        Addon.OverlayUI:StartDrag(self.owner)
+        Addon.ConfigModeUI:StartDrag(self.owner)
     end
 end
 
 -- only the button that starts a drag ends it
 function DragFrame:OnMouseUp(button)
     if button == 'LeftButton' then
-        Addon.OverlayUI:StopDrag()
+        Addon.ConfigModeUI:StopDrag()
     end
 end
 
@@ -271,9 +271,9 @@ end
 -- reached. not any modifier: alt skips snapping
 function DragFrame:OnMouseWheel(delta)
     if IsShiftKeyDown() then
-        Addon.OverlayUI:CycleBarsUnderCursor(delta)
+        Addon.ConfigModeUI:CycleBarsUnderCursor(delta)
     else
-        Addon.OverlayUI:StepBarOpacity(self.owner, delta)
+        Addon.ConfigModeUI:StepBarOpacity(self.owner, delta)
     end
 end
 
