@@ -1,8 +1,6 @@
 --------------------------------------------------------------------------------
--- Bar Snapshots - each bar as ConfigModeUI's refresh read it (its rect, shown,
--- hovered, selected, previewed, what it's attached to), and what follows from
--- that: docked groups, and where the bars in them touch. Build fills the
--- outputs from the inputs, and keeps nothing between calls
+-- Bar Snapshots - plain tables holding each bar as the last refresh read it,
+-- and Build, which works out docked groups and where their outlines merge
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -16,10 +14,8 @@ local TOLERANCE_PIXELS = 1
 -- Spans - where other bars touch a bar's edges
 --------------------------------------------------------------------------------
 
--- spans are flat start, end pairs sorted by start ({ 0, 10, 20, 30 } is 0-10
--- and 20-30), one list per edge, so filling them doesn't allocate. in pixels
--- from the bar's top left: top and bottom run left to right, left and right
--- top to bottom
+-- flat start, end pairs ({ 0, 10, 20, 30 } is 0-10 and 20-30), so filling
+-- them doesn't allocate. in pixels from the bar's top left
 local function createSpans()
     return { TOP = {}, BOTTOM = {}, LEFT = {}, RIGHT = {} }
 end
@@ -30,7 +26,7 @@ local function wipeSpans(spans)
     end
 end
 
--- sorted by start
+-- kept sorted by start
 local function insertSpan(list, first, last)
     local index = #list + 1
 
@@ -44,7 +40,7 @@ local function insertSpan(list, first, last)
     list[index + 1] = last
 end
 
--- a bar snapshot's sides, or nothing for one that hasn't had a rect yet
+-- nothing for one that hasn't had a rect yet
 local function getSides(barSnapshot)
     if BarSnapshots:HasRect(barSnapshot) then
         local left = barSnapshot.left
@@ -89,69 +85,53 @@ end
 -- Snapshots
 --------------------------------------------------------------------------------
 
--- one per bar, made once and refilled. the caller fills the inputs before
--- Build, which fills the rest
+-- the fields are described in README.md
 function BarSnapshots:Create()
     return {
-        -- the bar, and its rect in pixels from the screen's bottom left, so
-        -- bars at different scales line up
+        -- read from the bar. the rect's in pixels, from the screen's bottom
+        -- left, so bars at different scales line up
         bar = nil,
         left = 0,
         bottom = 0,
         width = 0,
         height = 0,
-        -- whether the last refresh got a rect, or kept the one before
-        resolved = false,
-
         shown = true,
-        -- its display layer and level, the draw order
-        layer = 'LOW',
+        strata = 'LOW',
         level = 1,
-        -- the bar snapshot of the bar it's attached to
         host = nil,
 
-        -- copied from the state. only Render reads the last three: feedback
-        -- text on the label for a moment, drawn without its fill for a
-        -- moment, and dragged (moved, so the guides show where it lands)
-        hovered = false,
+        -- copied from the state
+        focused = false,
         selected = false,
-        flashText = nil,
+        feedbackText = nil,
         preview = false,
         dragged = false,
 
-        -- filled by Build. lit: the hovered bar, and those docked under it,
-        -- so what a drag would move
-        lit = false,
-        -- docked, or docked to
+        -- filled by Build
+        highlighted = false,
         grouped = false,
-        -- the top of a docked group, docked to nothing itself
-        isHost = false,
-        -- where the bars its outline merges with touch it, and the part of
-        -- that it draws the seam for, so each seam is drawn once
+        isAnchor = false,
         covered = createSpans(),
         seams = createSpans()
     }
 end
 
--- onto a bar, with no rect until the next refresh reads one. a reused
--- snapshot's is another bar's
+-- a reused snapshot's rect is another bar's
 function BarSnapshots:Reset(barSnapshot, bar)
     barSnapshot.bar = bar
     barSnapshot.left = 0
     barSnapshot.bottom = 0
     barSnapshot.width = 0
     barSnapshot.height = 0
-    barSnapshot.resolved = false
 end
 
--- whether it's had a rect: a bar just made or shown can have none for a frame
--- or two, and one with no size never does. a refresh that gets none keeps the
--- last, so once true, it stays true
+-- a bar just made or shown can have no rect for a frame or two. once it's
+-- had one, it keeps it
 function BarSnapshots:HasRect(barSnapshot)
     return barSnapshot.width > 0 and barSnapshot.height > 0
 end
 
--- whether barSnapshot moves with other: other is its host, its host's host...
+-- whether other is its host, its host's host...
 function BarSnapshots:IsDockedUnder(barSnapshot, other)
     local host = barSnapshot.host
 
@@ -170,12 +150,10 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
--- bar snapshot -> the top of the run of bars its outline merges with. scratch,
--- wiped each build
+-- bar snapshot -> the top of the run of bars its outline merges with
 local mergeRoots = {}
 
--- outlines merge between bars that are both shown or both hidden (ghosts),
--- so a ghost splits a shown group where it sits, and the other way around
+-- a hidden bar splits a shown group where it sits, and the other way around
 local function mergesWithHost(barSnapshot)
     local host = barSnapshot.host
 
@@ -194,25 +172,22 @@ local function findMergeRoot(barSnapshot)
     return root
 end
 
--- a selected bar gets its own full outline, so it's clear which one is
--- edited. lit bars merge apart from the rest of their group
+-- a selected bar gets a whole outline, so it's clear which one is edited
 local function outlinesMerge(barSnapshot, other)
     return not (barSnapshot.selected or other.selected)
-        and barSnapshot.lit == other.lit
+        and barSnapshot.highlighted == other.highlighted
         and findMergeRoot(barSnapshot) == findMergeRoot(other)
 end
 
--- docking counts every bar, shown or hidden, since a hidden host still moves
--- its group. bar snapshots come in a fixed order (ConfigModeUI sorts them by bar
--- id), since the later of two bars draws their seam
+-- expects a stable order, since the later of two bars draws their seam
 function BarSnapshots:Build(barSnapshots)
-    local hovered
+    local focused
 
     wipe(mergeRoots)
 
     for _, barSnapshot in ipairs(barSnapshots) do
-        if barSnapshot.hovered then
-            hovered = barSnapshot
+        if barSnapshot.focused then
+            focused = barSnapshot
         end
 
         barSnapshot.grouped = false
@@ -228,11 +203,11 @@ function BarSnapshots:Build(barSnapshots)
             host.grouped = true
         end
 
-        barSnapshot.lit = hovered ~= nil and (barSnapshot == hovered or self:IsDockedUnder(barSnapshot, hovered))
+        barSnapshot.highlighted = focused ~= nil and (barSnapshot == focused or self:IsDockedUnder(barSnapshot, focused))
     end
 
     for i, barSnapshot in ipairs(barSnapshots) do
-        barSnapshot.isHost = barSnapshot.grouped and barSnapshot.host == nil
+        barSnapshot.isAnchor = barSnapshot.grouped and barSnapshot.host == nil
 
         -- each pair once
         for j = 1, i - 1 do

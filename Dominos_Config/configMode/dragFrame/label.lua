@@ -1,7 +1,6 @@
 --------------------------------------------------------------------------------
 -- Drag Frame Label - one line of centered text, on a soft plate or not, that
--- switches to a short form when the full one doesn't fit. like the border, it
--- keeps nothing but its widgets: Paint takes everything it draws
+-- switches to a short form when the full one doesn't fit
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -75,8 +74,7 @@ end
 -- Painting
 --------------------------------------------------------------------------------
 
--- shortText: used when text doesn't fit, if there is one. plated: whether it
--- sits on the plate. width: the bar's, in pixels, from its bar snapshot
+-- width: the bar's, in pixels, from its bar snapshot
 function DragFrameLabel:Paint(text, shortText, font, plated, width)
     local fontString = self.fontString
     local pixel = ParentAddon:PixelsToUI(self.parent, 1)

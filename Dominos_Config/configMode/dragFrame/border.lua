@@ -10,9 +10,8 @@ local DragFrameBorder = {}
 
 DragFrameBorder.__index = DragFrameBorder
 
--- spans are flat start, end pairs sorted by start, one list per edge, in
--- pixels from the bar's top left (see barSnapshots.lua). everything here is
--- in pixels until a segment is placed
+-- spans are as barSnapshots.lua makes them. everything's in pixels until a
+-- segment is placed
 
 -- top and bottom spans run left to right, left and right ones top to bottom
 local EDGES = {
@@ -50,8 +49,7 @@ function Addon:CreateDragFrameBorder(parent)
         parent = parent,
         segments = {},
 
-        -- the look being painted, set by Paint. pixel is one screen pixel in
-        -- ui units, the rest are pixels
+        -- set by Paint. pixel is one screen pixel in ui units
         pixel = 0,
         thickness = 0,
         color = nil,
@@ -176,7 +174,8 @@ local function paintSegment(border, edge, from, to, alpha)
     placeSegment(segment, edge, from, to, border.thickness, border.pixel)
 
     -- solid segments get their color from the texture, not the vertex color,
-    -- to work around some rendering issues. dashes are white, so tinted
+    -- to work around some rendering issues (see README.md). dashes are white,
+    -- so tinted
     if border.dashed then
         paintDashes(segment, edge, from, to)
         segment:SetVertexColor(r, g, b, a * alpha)
@@ -210,9 +209,8 @@ local function paintEdge(border, key, first, last, covered, seams)
     paintSpans(border, edge, first, last, seams[key], SEAM_ALPHA)
 end
 
--- width and height: the bar's, from its bar snapshot, never the parent's own
--- rect, which can lag behind the bar's. covered: where the bars it merges with
--- touch it, left out. seams: faint lines where it draws the seam
+-- width and height come from the bar snapshot, never the parent's own rect,
+-- which can lag behind the bar's
 function DragFrameBorder:Paint(width, height, covered, seams, pixels, color, dashed)
     self.pixel = ParentAddon:PixelsToUI(self.parent, 1)
     self.thickness = pixels

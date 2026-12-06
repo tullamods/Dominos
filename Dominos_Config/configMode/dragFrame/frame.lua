@@ -1,8 +1,6 @@
 --------------------------------------------------------------------------------
--- Drag Frame
---
--- Allows users to move arounds bars in configuration mode and access bar
--- specific settings
+-- Drag Frame - the button over each bar in config mode. it draws the bar from
+-- its snapshot, and passes clicks, drags and the wheel on to ConfigModeUI
 --------------------------------------------------------------------------------
 
 local AddonName, Addon = ...
@@ -36,66 +34,57 @@ local function createOutlinedFont(name, template)
     return font
 end
 
--- a shown bar's, or a hidden one's (a ghost). two tone: a fill that darkens
--- the bar, and the color in the border. the outline's weight and style carry
--- the state. lit means hovered, or in the hovered bar's group, so it would
--- move with it
+-- highlighted: focused, or docked under the focused bar
 local DRAG_FRAME_STYLES = {
     Shown = {
         -- #6fa3d6
         border = CreateColor(0.435, 0.639, 0.839, 1),
         dashed = false,
-        -- lit fills are lighter, so what's under them shows
+        -- highlighted fills are lighter, so what's under them shows
         fill = CreateColor(0, 0, 0, 0.5),
-        litFill = CreateColor(0, 0, 0, 0.35),
-        -- the host of a docked group (the bar the rest dock to, docked to
-        -- nothing itself) is tinted #1e5a96, so it stands out over icons and
-        -- empty space
-        hostFill = CreateColor(0.118, 0.353, 0.588, 0.45),
-        hostLitFill = CreateColor(0.118, 0.353, 0.588, 0.3),
+        highlightFill = CreateColor(0, 0, 0, 0.35),
+        -- #1e5a96, so it stands out over icons and empty space
+        anchorFill = CreateColor(0.118, 0.353, 0.588, 0.45),
+        anchorHighlightFill = CreateColor(0.118, 0.353, 0.588, 0.3),
         -- labels sit on the soft plate, so the template's shadow is enough
         font = createFont('DragFrameFont', 'GameFontNormal'),
         highlightFont = createFont('DragFrameHighlightFont', 'GameFontHighlight'),
         plated = true,
-        -- frame levels in the DIALOG strata by display layer. display levels
-        -- (up to 200) go on top, so layers don't overlap
-        levels = { BACKGROUND = 1000, LOW = 2000, MEDIUM = 3000, HIGH = 4000 }
+        -- by the bar's strata. display levels (up to 200) go on top, so strata
+        -- don't overlap
+        strataLevels = { BACKGROUND = 1000, LOW = 2000, MEDIUM = 3000, HIGH = 4000 }
     },
 
-    -- ghosts work like shown bars, but dashed, muted gray, and only a host is
-    -- filled, so a fill doesn't hide that they're hidden. they sit below
-    -- every shown bar, in the same order
+    -- only an anchor is filled, so a fill doesn't hide that the bar's hidden.
+    -- below every shown bar
     Hidden = {
         -- #9a9a9a
         border = CreateColor(0.604, 0.604, 0.604, 1),
         dashed = true,
-        hostFill = CreateColor(0.118, 0.353, 0.588, 0.2),
-        hostLitFill = CreateColor(0.118, 0.353, 0.588, 0.1),
+        anchorFill = CreateColor(0.118, 0.353, 0.588, 0.2),
+        anchorHighlightFill = CreateColor(0.118, 0.353, 0.588, 0.1),
         -- no plate, so outlined
         font = createOutlinedFont('DragFrameHiddenFont', 'GameFontDisable'),
         highlightFont = createOutlinedFont('DragFrameHiddenHighlightFont', 'GameFontHighlight'),
         plated = false,
-        levels = { BACKGROUND = 0, LOW = 200, MEDIUM = 400, HIGH = 600 }
+        strataLevels = { BACKGROUND = 0, LOW = 200, MEDIUM = 400, HIGH = 600 }
     }
 }
 
--- loose bars are thinnest. docked groups, host included, a pixel heavier, and
--- lit ones another pixel on top, in white
 local BORDER_PIXELS = 1
 local BORDER_GROUPED_PIXELS = 2
-local BORDER_LIT_EXTRA_PIXELS = 1
-local BORDER_LIT_COLOR = CreateColor(1, 1, 1, 1)
+local BORDER_HIGHLIGHT_EXTRA_PIXELS = 1
+local BORDER_HIGHLIGHT_COLOR = CreateColor(1, 1, 1, 1)
 
 -- the bar being edited shows through, outlined in gold
 local SELECTED_BORDER_PIXELS = 2
 local SELECTED_BORDER_COLOR = CreateColor(1, 0.82, 0, 1)
 
--- hovered or selected bars come forward, so nothing covers them. the snap
+-- focused or selected bars come forward, so nothing covers them. the snap
 -- guides go above it
 DragFrame.RAISED_LEVEL = 5000
 
--- feedback on a change (opacity, position, shown / hidden) reads the same on
--- every bar, ghosts included, always plated. the guides' drag readout too
+-- feedback reads the same on every bar, hidden ones included
 DragFrame.FEEDBACK_FONT = DRAG_FRAME_STYLES.Shown.font
 
 --------------------------------------------------------------------------------
@@ -127,78 +116,73 @@ function DragFrame:OnLoad(parent)
 
     self.frame = frame
 
-    -- the whole bar, under the border. inset, docked bars had an undarkened
-    -- strip where edges were left out
+    -- not inset: docked bars had an undarkened strip between them
     self.fill = Addon:CreateCrispTexture(frame, 'BACKGROUND', 1)
     self.fill:SetAllPoints()
     self.border = Addon:CreateDragFrameBorder(frame)
 
     self.label = Addon:CreateDragFrameLabel(frame)
 
-    -- the bar as ConfigModeUI's refresh read it, and its group (see
-    -- barSnapshots.lua). kept here so it pools with the frame, but only
-    -- ConfigModeUI writes it. Render draws from it alone, never from the drag
-    -- frame's own rect
+    -- kept here so it pools with the frame. only ConfigModeUI writes it
     self.barSnapshot = Addon.BarSnapshots:Create()
 end
 
-function DragFrame:SetOwner(owner)
-    local oldOwner = self.owner
-    if oldOwner ~= owner then
-        self.owner = owner
-        self:OnOwnerChanged(owner)
+function DragFrame:SetBar(bar)
+    local oldBar = self.bar
+    if oldBar ~= bar then
+        self.bar = bar
+        self:OnBarChanged(bar)
     end
 end
 
-function DragFrame:OnOwnerChanged(owner)
-    if not owner then
+function DragFrame:OnBarChanged(bar)
+    if not bar then
         self.frame:Hide()
         return
     end
 
-    -- ConfigModeUI sets the short name, as it has to differ from every other bar's
-    self.name = owner:GetDisplayName()
+    -- ConfigModeUI sets the short name, as it has to differ from every other
+    -- bar's
+    self.name = bar:GetDisplayName()
     self.shortName = nil
 
-    -- attach to frame. it stays hidden until the refresh renders it, which
-    -- sets the level too, so reopening doesn't flash what was drawn last time
+    -- hidden until the refresh renders it, so reopening doesn't flash what
+    -- was drawn last time
     self.frame:ClearAllPoints()
-    self.frame:SetAllPoints(owner)
+    self.frame:SetAllPoints(bar)
 end
 
 --------------------------------------------------------------------------------
--- Mouse - what it does to the bar goes through ConfigModeUI's bar actions
+-- Mouse
 --------------------------------------------------------------------------------
 
 -- the modified click held while dragging to drop without snapping (alt,
 -- unless it's been rebound)
-local SKIP_SNAP_CLICK = 'DOMINOS_IGNORE_STICKY_FRAMES'
+DragFrame.SKIP_SNAP_CLICK = 'DOMINOS_IGNORE_STICKY_FRAMES'
 
--- for the left button: with no modifier it drags, and with the skip modifier
--- too (it drops without snapping). any other modifier makes it a click that
--- opens the menu
+-- left button with any modifier but the skip snap one
 local function isMenuClick()
-    return IsModifierKeyDown() and not IsModifiedClick(SKIP_SNAP_CLICK)
+    return IsModifierKeyDown() and not IsModifiedClick(DragFrame.SKIP_SNAP_CLICK)
 end
 
 function DragFrame:OnClick(button)
     if button == 'RightButton' then
         if IsModifierKeyDown() then
-            Addon.ConfigModeUI:ToggleBarShown(self.owner)
+            Addon.ConfigModeUI:ToggleBarShown(self.bar)
         else
-            Addon.ConfigModeUI:OpenBarMenu(self.owner)
+            Addon.ConfigModeUI:OpenBarMenu(self.bar)
         end
     elseif button == 'LeftButton' then
         if isMenuClick() then
-            Addon.ConfigModeUI:OpenBarMenu(self.owner)
+            Addon.ConfigModeUI:OpenBarMenu(self.bar)
         end
     elseif button == 'MiddleButton' then
-        Addon.ConfigModeUI:ToggleBarShown(self.owner)
+        Addon.ConfigModeUI:ToggleBarShown(self.bar)
     end
 end
 
 function DragFrame:OnEnter()
-    Addon.ConfigModeUI:SetPointed(self.owner)
+    Addon.ConfigModeUI:SetHovered(self.bar)
     self:ShowTooltip()
 end
 
@@ -207,7 +191,7 @@ function DragFrame:OnLeave()
         GameTooltip:Hide()
     end
 
-    Addon.ConfigModeUI:ClearPointed(self.owner)
+    Addon.ConfigModeUI:ClearHovered(self.bar)
 end
 
 function DragFrame:ShowTooltip()
@@ -218,9 +202,9 @@ end
 function DragFrame:UpdateTooltip()
     local tooltip = GameTooltip
 
-    GameTooltip_SetTitle(tooltip, ('%s %s(%s)%s'):format(self.owner:GetDisplayName(), NORMAL_FONT_COLOR_CODE, self.owner.id, FONT_COLOR_CODE_CLOSE))
+    GameTooltip_SetTitle(tooltip, ('%s %s(%s)%s'):format(self.bar:GetDisplayName(), NORMAL_FONT_COLOR_CODE, self.bar.id, FONT_COLOR_CODE_CLOSE))
 
-    local description = self.owner:GetDescription()
+    local description = self.bar:GetDescription()
     if description then
         GameTooltip_AddNormalLine(tooltip, description)
     end
@@ -229,13 +213,13 @@ function DragFrame:UpdateTooltip()
 
     GameTooltip_AddInstructionLine(tooltip, L.ShowConfig)
 
-    if self.owner:FrameIsShown() then
+    if self.bar:FrameIsShown() then
         GameTooltip_AddInstructionLine(tooltip, L.HideBar)
     else
         GameTooltip_AddInstructionLine(tooltip, L.ShowBar)
     end
 
-    GameTooltip_AddInstructionLine(tooltip, L.SetAlpha:format(Round(self.owner:GetFrameAlpha() * 100)))
+    GameTooltip_AddInstructionLine(tooltip, L.SetAlpha:format(Round(self.bar:GetFrameAlpha() * 100)))
 
     GameTooltip_AddInstructionLine(tooltip, L.KeyboardMovementTip)
 
@@ -243,9 +227,8 @@ function DragFrame:UpdateTooltip()
         GameTooltip_AddInstructionLine(tooltip, L.CycleBarsTip)
     end
 
-    -- the modifier as Blizzard's own modified click settings name it. none
-    -- bound means none skips
-    local skipModifier = GetModifiedClick(SKIP_SNAP_CLICK)
+    -- NONE when it's unbound
+    local skipModifier = GetModifiedClick(DragFrame.SKIP_SNAP_CLICK)
 
     if ParentAddon:Sticky() and skipModifier ~= 'NONE' then
         GameTooltip_AddInstructionLine(tooltip, L.SkipSnapTip:format(_G[skipModifier .. '_KEY'] or skipModifier))
@@ -256,7 +239,7 @@ end
 
 function DragFrame:OnMouseDown(button)
     if button == 'LeftButton' and not isMenuClick() then
-        Addon.ConfigModeUI:StartDrag(self.owner)
+        Addon.ConfigModeUI:StartDrag(self.bar)
     end
 end
 
@@ -273,7 +256,7 @@ function DragFrame:OnMouseWheel(delta)
     if IsShiftKeyDown() then
         Addon.ConfigModeUI:CycleBarsUnderCursor(delta)
     else
-        Addon.ConfigModeUI:StepBarOpacity(self.owner, delta)
+        Addon.ConfigModeUI:StepBarOpacity(self.bar, delta)
     end
 end
 
@@ -297,16 +280,14 @@ end
 -- size): a shown drag frame lays out the bar it's attached to, hidden ones
 -- included, and its OnSizeChanged brings the refresh that reads it
 function DragFrame:Render()
-    if not self.owner then
+    if not self.bar then
         return
     end
 
     local barSnapshot = self.barSnapshot
     local style = self:GetStyle()
 
-    -- lit: hovered, or in the hovered bar's group, so it would move with it.
-    -- the outline and fill show that
-    local lit = barSnapshot.lit
+    local highlighted = barSnapshot.highlighted
     local selected = barSnapshot.selected
     local preview = barSnapshot.preview
 
@@ -314,7 +295,6 @@ function DragFrame:Render()
     self.fill:Hide()
 
     if selected then
-        -- dashed for a ghost. groups leave a selected bar's outline whole
         self.border:Paint(
             barSnapshot.width,
             barSnapshot.height,
@@ -325,48 +305,46 @@ function DragFrame:Render()
             style.dashed
         )
     else
-        self:RenderBar(style, lit, preview)
+        self:RenderBar(style, highlighted, preview)
     end
 
     self:RenderLabel(style)
     self.frame:Show()
 end
 
--- feedback on a change shows over everything. otherwise the name, lit up on
--- the hovered bar, except on a selected bar (its menu's title names it) or a
--- dragged one (the guides show where it would land)
+-- feedback on a change shows over everything. otherwise the name, highlighted
+-- on the focused bar, except on a selected bar (its menu's title names it) or
+-- a dragged one (the guides show where it would land)
 function DragFrame:RenderLabel(style)
     local barSnapshot = self.barSnapshot
     local label = self.label
 
-    if barSnapshot.flashText then
-        label:Paint(barSnapshot.flashText, nil, DragFrame.FEEDBACK_FONT, true, barSnapshot.width)
+    if barSnapshot.feedbackText then
+        label:Paint(barSnapshot.feedbackText, nil, DragFrame.FEEDBACK_FONT, true, barSnapshot.width)
     elseif barSnapshot.selected or barSnapshot.dragged then
         label:Clear()
     else
-        local font = barSnapshot.hovered and style.highlightFont or style.font
+        local font = barSnapshot.focused and style.highlightFont or style.font
 
         label:Paint(self.name, self.shortName, font, style.plated, barSnapshot.width)
     end
 end
 
--- shown bars and ghosts alike, each in its style
-function DragFrame:RenderBar(style, lit, preview)
+function DragFrame:RenderBar(style, highlighted, preview)
     local barSnapshot = self.barSnapshot
     local pixels = barSnapshot.grouped and BORDER_GROUPED_PIXELS or BORDER_PIXELS
     local borderColor = style.border
-    local fill = lit and style.litFill or style.fill
+    local fill = highlighted and style.highlightFill or style.fill
 
-    if barSnapshot.isHost then
-        fill = lit and style.hostLitFill or style.hostFill
+    if barSnapshot.isAnchor then
+        fill = highlighted and style.anchorHighlightFill or style.anchorFill
     end
 
-    if lit then
-        pixels = pixels + BORDER_LIT_EXTRA_PIXELS
-        borderColor = BORDER_LIT_COLOR
+    if highlighted then
+        pixels = pixels + BORDER_HIGHLIGHT_EXTRA_PIXELS
+        borderColor = BORDER_HIGHLIGHT_COLOR
     end
 
-    -- one outline around a docked group: edges other bars touch are left out
     self.border:Paint(
         barSnapshot.width,
         barSnapshot.height,
@@ -377,7 +355,7 @@ function DragFrame:RenderBar(style, lit, preview)
         style.dashed
     )
 
-    -- a preview leaves the fill out, so the bar shows as it is
+    -- a preview shows the bar as it is
     if fill and not preview then
         self.fill:SetColorTexture(fill:GetRGBA())
         self.fill:Show()
@@ -385,23 +363,22 @@ function DragFrame:RenderBar(style, lit, preview)
 end
 
 function DragFrame:UpdateFrameLevel()
-    local owner = self.owner
-    if not owner then
+    if not self.bar then
         return
     end
 
-    if self.barSnapshot.hovered or self.barSnapshot.selected then
+    if self.barSnapshot.focused or self.barSnapshot.selected then
         self.frame:SetFrameLevel(DragFrame.RAISED_LEVEL)
     else
         self.frame:SetFrameLevel(self:GetBaseFrameLevel())
     end
 end
 
--- the level by the bar's own layer and order, when nothing raises it
+-- the level when nothing raises it
 function DragFrame:GetBaseFrameLevel()
     local barSnapshot = self.barSnapshot
 
-    return self:GetStyle().levels[barSnapshot.layer] + barSnapshot.level
+    return self:GetStyle().strataLevels[barSnapshot.strata] + barSnapshot.level
 end
 
 --------------------------------------------------------------------------------

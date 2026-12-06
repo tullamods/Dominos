@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
--- Overlay UI Help Dialog
--- Shows information about how to configure bars in configuration mode
+-- Help Dialog - shown with config mode: how to move bars, and the alignment
+-- grid settings
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -13,8 +13,8 @@ local GRID_SPACING_STEP = Dominos.ALIGNMENT_GRID_SPACING_STEP
 
 local HelpDialog = CreateFrame('Frame', nil, nil, 'VerticalLayoutFrame'); HelpDialog:Hide()
 
-function HelpDialog:OnLoad(owner)
-    self:SetParent(owner)
+function HelpDialog:OnLoad(parent)
+    self:SetParent(parent)
     self:EnableMouse(true)
     self:RegisterForDrag('LeftButton')
     self:SetClampedToScreen(true)
@@ -129,8 +129,8 @@ function HelpDialog:OnLoad(owner)
     end
 
     -- settings can change while it's hidden, through profiles. hooked, since
-    -- the layout's OnShow runs a pending layout. it shows with config mode, and
-    -- doesn't keep where it was dragged, as Edit Mode's dialogs don't
+    -- the layout's OnShow runs a pending layout. it forgets where it was
+    -- dragged, as Edit Mode's dialogs do
     self:HookScript('OnShow', self.ResetPosition)
     self:HookScript('OnShow', self.Refresh)
     self:Show()

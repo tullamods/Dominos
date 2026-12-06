@@ -1,8 +1,7 @@
 --------------------------------------------------------------------------------
 -- Guides - what config mode draws across the screen rather than on a bar: the
 -- alignment grid, and while dragging, where the bar would land, where it
--- would snap, and the bar it would dock to. the drag is drawn live, as the
--- cursor moves, so it's the one thing outside the refresh
+-- would snap, and the bar it would dock to
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -11,20 +10,15 @@ local ParentAddon = Addon:GetParent()
 -- Edit Mode's grid, so the two look alike
 local GRID_LINE_PIXELS = 1
 
--- where a dragged bar would snap, red like Edit Mode's magnetism lines but
--- softer. above the raised drag frame, so the bar being dragged doesn't hide
--- them
+-- like Edit Mode's magnetism lines, but softer
 local SNAP_GUIDE_COLOR = CreateColor(1, 0, 0, 0.6)
 local SNAP_LEVEL = Addon.DragFrame.RAISED_LEVEL + 1
 
--- the bar it would dock to gets a full outline, so it's clear which bar in a
--- group it is
 local SNAP_TARGET_BORDER_PIXELS = 2
 local SNAP_TARGET_BORDER_COLOR = CreateColor(1, 0, 0, 1)
 local NO_SPANS = { TOP = {}, BOTTOM = {}, LEFT = {}, RIGHT = {} }
 
 local Guides = {
-    -- the grid's line positions, reused
     gridXs = {},
     gridYs = {}
 }
@@ -33,12 +27,10 @@ local Guides = {
 -- Lifecycle
 --------------------------------------------------------------------------------
 
--- backdrop: what the grid fades with. parent: the overlay, which the drag is
--- drawn on
+-- the grid goes on the backdrop, so it fades with it. the drag goes on parent
 function Guides:OnLoad(backdrop, parent)
-    -- the grid, on the backdrop, under the drag frames. it follows the
-    -- backdrop's size, and pixel sizes change with the ui scale and resolution
-    -- even when that doesn't
+    -- pixel sizes change with the ui scale and resolution even when the
+    -- frame's size doesn't
     local frame = CreateFrame('Frame', nil, backdrop)
 
     frame:SetAllPoints()
@@ -50,9 +42,8 @@ function Guides:OnLoad(backdrop, parent)
 
     self.frame = frame
 
-    -- a pool per color, so a line's color is set once, when it's made. drawn
-    -- while the backdrop fades, a pooled line changing color could stay on
-    -- screen in its old one
+    -- a pool per color, so no line changes color while the backdrop fades
+    -- (see README.md)
     local function createLinePool(color)
         return CreateUnsecuredObjectPool(
             function()
@@ -69,7 +60,6 @@ function Guides:OnLoad(backdrop, parent)
     self.gridLinePool = createLinePool(EDIT_MODE_GRID_LINE_COLOR)
     self.gridCenterLinePool = createLinePool(EDIT_MODE_GRID_CENTER_LINE_COLOR)
 
-    -- the drag, over the drag frames
     local snapFrame = CreateFrame('Frame', nil, parent)
 
     snapFrame:SetFrameStrata('DIALOG')
@@ -88,9 +78,8 @@ function Guides:OnLoad(backdrop, parent)
     self.snapTarget = CreateFrame('Frame', nil, snapFrame)
     self.snapTargetBorder = Addon:CreateDragFrameBorder(self.snapTarget)
 
-    -- where the dragged bar would land, over it, as feedback on a nudge shows
-    self.readout = CreateFrame('Frame', nil, snapFrame)
-    self.readoutLabel = Addon:CreateDragFrameLabel(self.readout)
+    self.dragFeedback = CreateFrame('Frame', nil, snapFrame)
+    self.dragFeedbackLabel = Addon:CreateDragFrameLabel(self.dragFeedback)
 
     ParentAddon.RegisterCallback(self, 'ALIGNMENT_GRID_ENABLED', 'UpdateGrid')
     ParentAddon.RegisterCallback(self, 'ALIGNMENT_GRID_SPACING_CHANGED', 'UpdateGrid')
@@ -100,29 +89,29 @@ end
 -- Grid
 --------------------------------------------------------------------------------
 
--- only while shown. showing draws it, so changes while hidden wait for that
+-- showing draws it, so changes while hidden wait for that
 function Guides:UpdateGrid()
     if not self.frame:IsVisible() then
         return
     end
 
     if ParentAddon:GetAlignmentGridEnabled() then
-        self:DrawGrid()
+        self:PaintGrid()
     else
         self:ClearGrid()
     end
 end
 
 -- lines on whole screen pixels, as snapping sees them (see Snap:GetGridLines)
-function Guides:DrawGrid()
+function Guides:PaintGrid()
     local frame = self.frame
     local pixel = ParentAddon:PixelsToUI(frame, 1)
     local thickness = GRID_LINE_PIXELS * pixel
     local xs = self.gridXs
     local ys = self.gridYs
 
-    -- the first size read lays the frame out, which can run OnSizeChanged, and
-    -- so this, right here. clearing after it keeps that from doubling the lines
+    -- the first size read can lay the frame out, which runs OnSizeChanged and
+    -- so this, right here. clearing after keeps that from doubling the lines
     Addon.Snap:GetGridLines(
         Round(frame:GetWidth() / pixel),
         Round(frame:GetHeight() / pixel),
@@ -167,17 +156,16 @@ function Guides:ClearGrid()
 end
 
 --------------------------------------------------------------------------------
--- Dragging - drawn as the cursor moves, outside the refresh
+-- Dragging - drawn as the cursor moves, outside ConfigModeUI's refresh
 --------------------------------------------------------------------------------
 
--- once the bar's moved: where it would land (text), over it, and with a snap,
--- guides and the bar it would dock to. dragged: the bar's snapshot
+-- dragged: the bar's snapshot
 function Guides:ShowDrag(dragged, snap, text)
-    local readout = self.readout
+    local dragFeedback = self.dragFeedback
 
-    readout:ClearAllPoints()
-    readout:SetAllPoints(dragged.bar)
-    self.readoutLabel:Paint(text, nil, Addon.DragFrame.FEEDBACK_FONT, true, dragged.width)
+    dragFeedback:ClearAllPoints()
+    dragFeedback:SetAllPoints(dragged.bar)
+    self.dragFeedbackLabel:Paint(text, nil, Addon.DragFrame.FEEDBACK_FONT, true, dragged.width)
 
     self:ShowSnap(snap)
     self.snapFrame:Show()
@@ -188,8 +176,7 @@ function Guides:HideDrag()
     self.snapFrame:Hide()
 end
 
--- a guide against a bar spans it and the dragged bar, from and to in screen
--- pixels along it. otherwise it runs the whole screen
+-- with no from, it runs the whole screen
 local function placeGuide(line, parent, vertical, at, from, to, pixel)
     line:ClearAllPoints()
 
@@ -222,8 +209,7 @@ local function keepOnScreen(at, size)
     return Clamp(at, 0, size - GRID_LINE_PIXELS)
 end
 
--- guides where a dragged bar would snap (see Snap:Solve), and the bar it would
--- dock to outlined. nothing, with no snap
+-- snap: from Snap:Solve
 function Guides:ShowSnap(snap)
     if not snap then
         self.verticalGuide:Hide()
@@ -251,12 +237,10 @@ function Guides:ShowSnap(snap)
 
     self.verticalGuide:SetShown(snap.x ~= nil)
     self.horizontalGuide:SetShown(snap.y ~= nil)
-    self:ShowSnapTarget(snap.relRect)
+    self:ShowSnapTarget(snap.relSnapshot)
 end
 
--- lining up with a bar doesn't dock, so that only gets the guide. snap
--- targets are bar snapshots (see ConfigModeUI:GatherDragTargets), so the outline
--- is sized from one, and dashed for a ghost, as its drag frame is
+-- only docking outlines the target. lining up with it just gets the guide
 function Guides:ShowSnapTarget(barSnapshot)
     local snapTarget = self.snapTarget
 

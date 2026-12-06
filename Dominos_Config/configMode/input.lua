@@ -1,15 +1,12 @@
 --------------------------------------------------------------------------------
--- Input - the nudge keys: which keys nudge the hovered bar, and repeating held
--- ones. one set, on ConfigModeUI, so there's no doubt which bar they move
+-- Input - the nudge keys: which keys nudge a bar, and repeating held ones
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
 
--- a nudge moves this many screen pixels, or more with shift
 local NUDGE_PIXELS = 1
 local NUDGE_BIG_PIXELS = 10
 
--- a held key nudges again after a pause, then steadily
 local NUDGE_REPEAT_DELAY_SECONDS = 0.35
 local NUDGE_REPEAT_INTERVAL_SECONDS = 0.05
 

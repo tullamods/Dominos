@@ -1,7 +1,7 @@
 --------------------------------------------------------------------------------
 -- Snap - the alignment grid's lines, and where a moving bar snaps to. the
--- grid drawing and snapping share the lines, so what's drawn is what snaps.
--- everything is in screen pixels, from the screen's bottom left
+-- grid's drawn from the same lines, so what's drawn is what snaps. everything
+-- is in screen pixels, from the screen's bottom left
 --
 -- rects are tables with left, bottom, width and height
 --------------------------------------------------------------------------------
@@ -296,18 +296,14 @@ local function spanGuides(result, moving, xBar, yBar, dockBar)
 end
 
 -- where a moving rect would snap, without moving anything, so the same answer
--- can be drawn while dragging and applied on drop. docking to a bar comes
--- first. then per axis, sitting against a bar beside it or the screen's edges
--- and center, whichever is nearest, then the grid. snapping to a bar is one
--- axis only, the nearer, so it doesn't pull both ways at once. two lines snap
--- both. bars: other bars' rects, each with its bar. lines: screenXs and
--- screenYs (GetScreenLines), and gridXs and gridYs (GetGridLines) while the
--- grid is shown
+-- can be drawn while dragging and applied on drop. the rules are in README.md.
+-- bars: other bars' rects, each with its bar. lines: screenXs and screenYs
+-- (GetScreenLines), and gridXs and gridYs (GetGridLines) while the grid's shown
 --
 -- fills result and returns it, or returns nothing when nothing's in reach:
 -- left, bottom: where the moving rect would go, in whole pixels
 -- relFrame, point, relPoint: the bar it docks to, and how
--- relRect: that bar's rect, from bars
+-- relSnapshot: that bar's snapshot, from bars
 -- x, y: guides to draw, a vertical line at x and a horizontal one at y
 -- xFrom, xTo, yFrom, yTo: where a guide against a bar runs. none for a screen
 -- or grid line, which runs the whole screen
@@ -321,7 +317,7 @@ function Snap:Solve(moving, bars, lines, tolerance, result)
         local relX, relY = getPoint(dockBar, relPoint)
 
         result.relFrame = dockBar.bar
-        result.relRect = dockBar
+        result.relSnapshot = dockBar
         result.point = point
         result.relPoint = relPoint
         result.left = Round(moving.left + relX - x)
@@ -341,6 +337,7 @@ function Snap:Solve(moving, bars, lines, tolerance, result)
         return
     end
 
+    -- against a bar, only the nearer axis, so it doesn't pull both ways
     if dx and dy and (xBar or yBar) then
         if math.abs(dx) <= math.abs(dy) then
             dy = nil
