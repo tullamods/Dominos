@@ -90,18 +90,6 @@ function DragMixin:Finish()
 end
 
 --------------------------------------------------------------------------------
--- Keys
---------------------------------------------------------------------------------
-
--- swallows nudge keys, so nothing nudges a bar that's being dragged
-function DragMixin:KeyDown(key)
-    return Addon.NudgeMixin:GetKeyDirection(key) ~= nil
-end
-
-function DragMixin:KeyUp()
-end
-
---------------------------------------------------------------------------------
 -- Snapping
 --------------------------------------------------------------------------------
 

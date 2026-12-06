@@ -326,30 +326,37 @@ function ShellMixin:StopDrag()
     end
 end
 
--- whether the key was used. a gesture going gets it first. otherwise a nudge
--- key starts a nudge on the hovered bar. then escape
-function ShellMixin:KeyDown(key)
-    local state = self.state
-    local gesture = state.gesture
-
-    if gesture then
-        if gesture:KeyDown(key) then
-            return true
-        end
-    elseif state.hovered and Addon.NudgeMixin:GetKeyDirection(key) then
-        local nudge = CreateAndInitFromMixin(Addon.NudgeMixin, state.hovered, self)
-
-        self:StartGesture(nudge)
-
-        return nudge:KeyDown(key)
-    end
-
-    if key == 'ESCAPE' then
-        self:CloseTopLayer()
+-- whether the key was used. a nudge starts on the hovered bar, and goes on
+-- while its keys are held. mid drag the key's swallowed, so nothing nudges a
+-- bar that's being dragged
+function ShellMixin:HoldNudge(key, dx, dy)
+    if self:IsDragging() then
         return true
     end
 
-    return false
+    local state = self.state
+    local nudge = state.gesture
+
+    if not nudge then
+        if not state.hovered then
+            return false
+        end
+
+        nudge = CreateAndInitFromMixin(Addon.NudgeMixin, state.hovered, self)
+        self:StartGesture(nudge)
+    end
+
+    nudge:Hold(key, dx, dy)
+
+    return true
+end
+
+function ShellMixin:ReleaseNudge(key)
+    local gesture = self.state.gesture
+
+    if gesture and not self:IsDragging() then
+        gesture:Release(key)
+    end
 end
 
 -- escape's own layering, rather than the game menu's: Blizzard's runs our
@@ -370,14 +377,6 @@ function ShellMixin:CloseTopLayer()
         topBar:HideMenu()
     else
         ParentAddon:SetLock(true)
-    end
-end
-
-function ShellMixin:KeyUp(key)
-    local gesture = self.state.gesture
-
-    if gesture then
-        gesture:KeyUp(key)
     end
 end
 

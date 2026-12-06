@@ -186,7 +186,7 @@ shell drops it.
 - A drag starts on left mouse down, with targets from `GetDragTargets` and
   lines from `AlignmentGrid`, read fresh. It ends on mouse up, hiding, combat
   or a bar list change, and every one drops the bar with its snap (there's no
-  cancel). It swallows nudge keys.
+  cancel). Nudges are dropped while it's going.
 - A nudge starts on the first nudge key while a bar is hovered and nothing
   else is going. Arrow keys and the movement bindings step a pixel, ten with
   shift, and repeat while held. It holds the keys until a second passes
@@ -201,10 +201,11 @@ there; it needs no lifetime of its own.
 
 ## Keys and escape
 
-The input handler asks the shell about every key down: a gesture going gets
-it, otherwise a nudge key starts a nudge, then escape. Unused keys pass
-through to the game. Key ups always pass through, or the game could miss one
-for a key it saw go down and keep moving.
+The input handler decides what every key means, so the shell and gestures
+never see raw keys. A nudge key (an arrow key or a movement binding) is
+`HoldNudge`, and its key up `ReleaseNudge`. Escape is `CloseTopLayer`. Unused
+keys pass through to the game. Key ups always pass through, or the game could
+miss one for a key it saw go down and keep moving.
 
 Escape closes the bar menu opened last, and with none open, config mode
 (`CloseTopLayer`). Config mode does this itself, rather than through the game

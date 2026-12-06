@@ -16,6 +16,48 @@ local DRAG_FRAME_SCRIPT_METHODS = {
     OnMouseWheel = 'OnDragFrameMouseWheel'
 }
 
+-- arrow keys always nudge, as in Edit Mode
+local FIXED_NUDGE_DIRECTIONS = {
+    UP = { 0, 1 },
+    DOWN = { 0, -1 },
+    LEFT = { -1, 0 },
+    RIGHT = { 1, 0 }
+}
+
+-- and so do the movement bindings (often WASD), since they're handier
+local BOUND_NUDGE_DIRECTIONS = {
+    { 'MOVEFORWARD', 0, 1 },
+    { 'MOVEBACKWARD', 0, -1 },
+    { 'STRAFELEFT', -1, 0 },
+    { 'TURNLEFT', -1, 0 },
+    { 'STRAFERIGHT', 1, 0 },
+    { 'TURNRIGHT', 1, 0 }
+}
+
+local function isKeyBoundTo(key, ...)
+    for i = 1, select('#', ...) do
+        if key == select(i, ...) then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- the direction a key nudges in, or nothing for other keys
+local function getNudgeDirection(key)
+    local fixed = FIXED_NUDGE_DIRECTIONS[key]
+    if fixed then
+        return fixed[1], fixed[2]
+    end
+
+    for _, binding in ipairs(BOUND_NUDGE_DIRECTIONS) do
+        if isKeyBoundTo(key, GetBindingKey(binding[1])) then
+            return binding[2], binding[3]
+        end
+    end
+end
+
 local InputHandlerMixin = {}
 
 -- the modified click held while dragging to drop without snapping (alt,
@@ -72,14 +114,25 @@ end
 
 -- the keys the shell doesn't use pass through
 function InputHandlerMixin:OnKeyDown(key)
-    self:SetPropagateKeyboardInput(not self.shell:KeyDown(key))
+    local used = false
+    local dx, dy = getNudgeDirection(key)
+
+    if dx then
+        used = self.shell:HoldNudge(key, dx, dy)
+    elseif key == 'ESCAPE' then
+        self.shell:CloseTopLayer()
+        used = true
+    end
+
+    self:SetPropagateKeyboardInput(not used)
 end
 
 -- key ups always pass through, or the game could miss one for a key it saw
--- go down (say, walking before hovering a bar) and keep moving
+-- go down (say, walking before hovering a bar) and keep moving. a key that
+-- isn't held for a nudge is ignored there
 function InputHandlerMixin:OnKeyUp(key)
     self:SetPropagateKeyboardInput(true)
-    self.shell:KeyUp(key)
+    self.shell:ReleaseNudge(key)
 end
 
 function InputHandlerMixin:IsSkipSnapHeld()

@@ -12,49 +12,7 @@ local NUDGE_REPEAT_INTERVAL_SECONDS = 0.05
 
 local NUDGE_WINDOW_SECONDS = 1
 
--- arrow keys always nudge, as in Edit Mode
-local FIXED_DIRECTIONS = {
-    UP = { 0, 1 },
-    DOWN = { 0, -1 },
-    LEFT = { -1, 0 },
-    RIGHT = { 1, 0 }
-}
-
--- and so do the movement bindings (often WASD), since they're handier
-local BOUND_DIRECTIONS = {
-    { 'MOVEFORWARD', 0, 1 },
-    { 'MOVEBACKWARD', 0, -1 },
-    { 'STRAFELEFT', -1, 0 },
-    { 'TURNLEFT', -1, 0 },
-    { 'STRAFERIGHT', 1, 0 },
-    { 'TURNRIGHT', 1, 0 }
-}
-
-local function isKeyBoundTo(key, ...)
-    for i = 1, select('#', ...) do
-        if key == select(i, ...) then
-            return true
-        end
-    end
-
-    return false
-end
-
 local NudgeMixin = {}
-
--- the direction a key nudges in, or nothing for other keys
-function NudgeMixin:GetKeyDirection(key)
-    local fixed = FIXED_DIRECTIONS[key]
-    if fixed then
-        return fixed[1], fixed[2]
-    end
-
-    for _, binding in ipairs(BOUND_DIRECTIONS) do
-        if isKeyBoundTo(key, GetBindingKey(binding[1])) then
-            return binding[2], binding[3]
-        end
-    end
-end
 
 --------------------------------------------------------------------------------
 -- Lifecycle
@@ -96,26 +54,19 @@ function NudgeMixin:Finish()
 end
 
 --------------------------------------------------------------------------------
--- Keys
+-- Holding
 --------------------------------------------------------------------------------
 
--- whether the key is one this handles. a key already held is repeating on our
--- timer. if the client repeats key downs too, they don't double up
-function NudgeMixin:KeyDown(key)
-    local dx, dy = self:GetKeyDirection(key)
-    if not dx then
-        return false
-    end
-
+-- a key already held is repeating on our timer. if the client repeats key
+-- downs too, they don't double up
+function NudgeMixin:Hold(key, dx, dy)
     if key ~= self.repeatKey then
         self:Step(dx, dy)
         self:StartRepeat(key, dx, dy)
     end
-
-    return true
 end
 
-function NudgeMixin:KeyUp(key)
+function NudgeMixin:Release(key)
     if key == self.repeatKey then
         self:StopRepeat()
     end
