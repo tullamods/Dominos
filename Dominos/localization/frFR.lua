@@ -56,22 +56,12 @@ L.ListDesc = 'Liste des profils'
 L.AvailableProfiles = 'Profils disponibles'
 L.PrintVersionDesc = 'Afficher la version'
 
---dragFrame tooltips
-L.ShowConfig = '<Clic droit> pour configurer'
-L.HideBar = '<Clic milieu ou Shift-Clic droit> pour cacher'
-L.ShowBar = '<Clic milieu ou Shift-Clic droit> pour montrer'
-L.SetAlpha = "<Roue de souris> pour r\195\169gler l'opacit\195\169 (|cffffffff%d|r)"
-
 --minimap button stuff
 L.ConfigEnterTip = '<Clic gauche> mode configuration'
 L.ConfigExitTip = '<Clic gauche> sortir du mode configuration'
 L.BindingEnterTip = '<Shift clic gauche> configurer les raccourcis'
 L.BindingExitTip = '<Shift clic gauche> arr\195\170ter la config. des raccourcis'
 L.ShowOptionsTip = '<Clic droit> afficher le menu d\'options'
-
---helper dialog stuff
-L.ConfigMode = 'Mode Configuration'
-L.ConfigModeHelp = '<Clic-drag> d\195\169place la barre.  <Clic droit> configurer.  <Clic milieu> ou <Shift-Clic droit> visible/invisible'
 
 --bar tooltips
 L.TipRollBar = 'Affiche le cadre des objets tir\195\169s au sort, lorsqu\'on est en groupe.'

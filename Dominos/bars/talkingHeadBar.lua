@@ -71,7 +71,7 @@ TalkingHeadBar.contextMenu = Addon.Frame.contextMenu:Extend {
         controls = {
             {
                 type = 'check',
-                name = _G.MUTE,
+                name = MUTE,
                 get = 'IsMuted',
                 set = 'SetMuted'
             }

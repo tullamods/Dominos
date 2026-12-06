@@ -450,7 +450,7 @@ function ActionBar:UpdateFlyoutDirection()
 end
 
 ActionBar:Extend("Layout", ActionBar.UpdateFlyoutDirection)
-ActionBar:Extend("Stick", ActionBar.UpdateFlyoutDirection)
+ActionBar:Extend("OnPlaced", ActionBar.UpdateFlyoutDirection)
 
 -- button property visibility toggles
 for _, prop in pairs(ActionBar.ButtonProps) do

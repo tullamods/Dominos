@@ -23,8 +23,8 @@ L.ShowBindingText = 'Mostra i tasti assegnati'
 L.EnterBindingMode = 'Assegna tasto...'
 L.EnterConfigMode = 'Configura le barre...'
 L.ShowTooltips = 'Mostra informazioni nelle barre'
-L.StickyBars = 'Barre appiccicose'
 L.ShowMinimapButton = 'Mostra sulla minimappa'
+L.StickyBars = 'Barre appiccicose'
 L.LinkedOpacity = "Le barre attaccate ereditano l'opacità"
 L.ClickThrough = 'Ignora il passaggio del mouse'
 L.ShowOverrideUI = 'Sostituisci con la barra azioni Blizzard'
@@ -57,3 +57,11 @@ L.Width = 'Larghezza'
 L.Height = 'Altezza'
 L.Font = 'Carattere'
 L.Texture = 'Motivo'
+
+-- config mode
+L.ConfigMode = 'Modalità Configurazione'
+L.ConfigModeHelp = '<Trascina> qualsiasi barra per muoverla, <Clic Destro> per configurare e <Clic Centrale> o <Shift+Clic Destro> per cambiare la visibilità.'
+L.HideBar = '<Clic Centrale o Shift+Clic Destro> per nascondere.'
+L.SetAlpha = "<Rotella del mouse> per impostare l'opacità (|cffffffff%d|r)"
+L.ShowBar = '<Clic Centrale o Shift+Clic Destro> per mostrare.'
+L.ShowConfig = '<Clic Destro> per configurare.'

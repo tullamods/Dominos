@@ -30,6 +30,4 @@ slots\pagePicker.lua
 slots\actionBook.lua
 options\general.lua
 options\profiles.lua
-overlay\ui.lua
-overlay\dragFrame.lua
-overlay\help.lua
+configMode\shell.xml

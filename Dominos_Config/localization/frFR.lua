@@ -42,9 +42,17 @@ L.EnterBindingMode = 'Raccourcis...'
 L.EnterConfigMode = 'Configuration...'
 L.ActionBarSettings = 'R\195\169glages barre d\'action %d'
 L.ShowTooltips = 'Montrer infobulles des boutons'
-L.StickyBars = 'Barres autocollantes'
 L.ShowMinimapButton = 'Montrer le bouton Minimap'
+L.StickyBars = 'Barres autocollantes'
 
 L.Width = 'Largeur'
 L.Height = 'Hauteur'
 L.Texture = 'Texture'
+
+-- config mode
+L.ConfigMode = 'Mode Configuration'
+L.ConfigModeHelp = '<Clic-drag> d\195\169place la barre.  <Clic droit> configurer.  <Clic milieu> ou <Shift-Clic droit> visible/invisible'
+L.HideBar = '<Clic milieu ou Shift-Clic droit> pour cacher'
+L.SetAlpha = "<Roue de souris> pour r\195\169gler l'opacit\195\169 (|cffffffff%d|r)"
+L.ShowBar = '<Clic milieu ou Shift-Clic droit> pour montrer'
+L.ShowConfig = '<Clic droit> pour configurer'

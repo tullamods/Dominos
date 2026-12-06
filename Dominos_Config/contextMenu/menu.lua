@@ -8,7 +8,8 @@ local AddonName, Addon = ...
 local ParentAddon = Addon:GetParent()
 local ConfigLocale = Addon:GetLocale()
 
-local CONTENT_WIDTH, CONTENT_HEIGHT = 280, 410
+local CONTENT_WIDTH = 280
+local CONTENT_HEIGHT = 410
 local SECTION_PADDING = 8
 
 local menus = {} -- bar -> its menu
@@ -132,8 +133,10 @@ end
 -- scrolls the panel just far enough to show a control
 function MenuMixin:ScrollIntoView(control)
     local scroll = self.Settings
-    local top, bottom = scroll:GetTop(), scroll:GetBottom()
-    local controlTop, controlBottom = control:GetTop(), control:GetBottom()
+    local top = scroll:GetTop()
+    local bottom = scroll:GetBottom()
+    local controlTop = control:GetTop()
+    local controlBottom = control:GetBottom()
 
     -- nothing to go by until the layout has run
     if not (top and bottom and controlTop and controlBottom) then
@@ -259,14 +262,64 @@ end
 -- The frame
 --------------------------------------------------------------------------------
 
-function MenuMixin:Anchor()
-    local frame = self.owner
-    local ratio = UIParent:GetScale() / frame:GetEffectiveScale()
-    local x = frame:GetLeft() / ratio
-    local y = frame:GetTop() / ratio
+-- space between the menu and its bar
+local MENU_GAP = 4
 
+-- the top left for a width x height box beside the rect (left, right, top,
+-- bottom), gap away, inside a screenWidth x screenHeight screen. tries left,
+-- right, below, then above, and takes the first that fits without covering
+-- the rect. if none do, the side with the most room
+local function placeBeside(left, right, top, bottom, width, height, gap, screenWidth, screenHeight)
+    -- along the rect's side, kept on screen
+    local alignedTop = Clamp(top, height, screenHeight)
+    local alignedLeft = Clamp(left, 0, screenWidth - width)
+
+    local sides = {
+        { room = left - gap, needed = width, x = left - gap - width, y = alignedTop },
+        { room = screenWidth - right - gap, needed = width, x = right + gap, y = alignedTop },
+        { room = bottom - gap, needed = height, x = alignedLeft, y = bottom - gap },
+        { room = screenHeight - top - gap, needed = height, x = alignedLeft, y = top + gap + height }
+    }
+
+    local best = sides[1]
+
+    for _, side in ipairs(sides) do
+        if side.room >= side.needed then
+            best = side
+            break
+        end
+
+        if side.room - side.needed > best.room - best.needed then
+            best = side
+        end
+    end
+
+    return best.x, best.y
+end
+
+-- beside the bar, gap away, so it doesn't cover it: left, right, below, then
+-- above, whichever fits first. if none do, the side with the most room
+function MenuMixin:Anchor()
+    -- sized now, not on the next frame, so it can be measured
+    self:Layout()
+
+    -- the bar's rect, in UIParent's units like the menu's
+    local bar = self.owner
+    local ratio = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left = bar:GetLeft() * ratio
+    local right = bar:GetRight() * ratio
+    local top = bar:GetTop() * ratio
+    local bottom = bar:GetBottom() * ratio
+
+    local x, y = placeBeside(
+        left, right, top, bottom,
+        self:GetWidth(), self:GetHeight(), MENU_GAP,
+        UIParent:GetWidth(), UIParent:GetHeight()
+    )
+
+    -- clamped to the screen, so the fallback side can still overlap the bar
     self:ClearAllPoints()
-    self:SetPoint('TOPRIGHT', UIParent, 'BOTTOMLEFT', x, y)
+    self:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', x, y)
 end
 
 -- always starts on the first panel
@@ -287,6 +340,9 @@ function MenuMixin:OnShowMenu()
     if self.owner.OnMenuShown then
         self.owner:OnMenuShown()
     end
+
+    -- config mode marks the bar as being edited
+    ParentAddon.callbacks:Fire('CONTEXT_MENU_SHOWN', self.owner)
 end
 
 function MenuMixin:OnHideMenu()
@@ -298,6 +354,8 @@ function MenuMixin:OnHideMenu()
     if self.owner.OnMenuHidden then
         self.owner:OnMenuHidden()
     end
+
+    ParentAddon.callbacks:Fire('CONTEXT_MENU_HIDDEN', self.owner)
 end
 
 function MenuMixin:Initialize(owner)
@@ -371,7 +429,6 @@ do
         Mixin(menu, MenuMixin)
         menu:Initialize(owner)
 
-        tinsert(UISpecialFrames, name)
         return menu
     end
 end
@@ -391,6 +448,14 @@ function Manager:Open(owner)
     end
 
     menu:Open()
+end
+
+function Manager:Close(owner)
+    local menu = menus[owner]
+
+    if menu then
+        menu:Hide()
+    end
 end
 
 -- every shown menu is read again on the next frame, so that a change made in
@@ -452,9 +517,36 @@ function Manager:ACTIONBAR_COUNT_UPDATED()
     end)
 end
 
+-- a bar changed outside its menu, say by config mode's mouse wheel
+function Manager:MarkBarMenuDirty(_, bar)
+    local menu = menus[bar]
+
+    if menu and open[menu] then
+        self:MarkDirty()
+    end
+end
+
+-- menus belong to config mode. left open, they could change bars in combat
+function Manager:CONFIG_MODE_DISABLED()
+    self:CloseAll()
+end
+
 function Manager:LAYOUT_UNLOADING()
     self:CloseAll()
 end
 
 ParentAddon.RegisterCallback(Manager, 'ACTIONBAR_COUNT_UPDATED')
+ParentAddon.RegisterCallback(Manager, 'CONFIG_MODE_DISABLED')
 ParentAddon.RegisterCallback(Manager, 'LAYOUT_UNLOADING')
+
+local BAR_UPDATE_CALLBACKS = {
+    'BAR_ALPHA_UPDATED',
+    'BAR_DISPLAY_LAYER_UPDATED',
+    'BAR_DISPLAY_LEVEL_UPDATED',
+    'BAR_PLACEMENT_UPDATED',
+    'BAR_VISIBILITY_UPDATED'
+}
+
+for _, callback in ipairs(BAR_UPDATE_CALLBACKS) do
+    ParentAddon.RegisterCallback(Manager, callback, 'MarkBarMenuDirty')
+end

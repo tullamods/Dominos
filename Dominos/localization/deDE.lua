@@ -45,22 +45,12 @@ L.ListDesc = 'Alle Profile auflisten'
 L.AvailableProfiles = 'Verf\195\188gbare Profile'
 L.PrintVersionDesc = 'Zeigt die aktuelle Version an'
 
---dragFrame tooltips
-L.ShowConfig = '<Rechtsklick> zum Konfigurieren'
-L.HideBar = '<Mausradklick oder Umschalt-Rechtsklick> zum Anzeigen'
-L.ShowBar = '<Mausradklick oder Umschalt-Rechtsklick> zum Verstecken'
-L.SetAlpha = '<Mausrad> um die Transparenz festzulegen (|cffffffff%d|r)'
-
 --minimap button stuff
 L.ConfigEnterTip = '<Linksklick> um den Konfigurations-Modus zu betreten'
 L.ConfigExitTip = '<Linksklick> um den Konfigurations-Modus zu verlassen'
 L.BindingEnterTip = '<Umschalt-Linksklick> um den Tastenbelegungs-Modus zu betreten'
 L.BindingExitTip = '<Umschalt-Linksklick> um den Tastenbelegungs-Modus zu verlassen'
 L.ShowOptionsTip = '<Rechtsklick> um das Einstellungsmen\195\188 anzuzeigen'
-
---helper dialog stuff
-L.ConfigMode = 'Konfigurations-Modus'
-L.ConfigModeHelp = '<Ziehe> irgendeine Leiste um sie zu verschieben.  <Rechtsklick> zum Konfigurieren.  <Mausrad-Klick> oder <Umschalt-Rechtsklick> zum Anzeigen/Verstecken.'
 
 --bar tooltips
 L.TipRollBar = 'Zeigt innerhalb einer Gruppe die Fenster zum W\195\188rfeln auf Gegenst\195\164nde.'

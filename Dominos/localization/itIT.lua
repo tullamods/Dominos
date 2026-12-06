@@ -40,22 +40,12 @@ L.ListDesc = 'Elenca tutti i profili'
 L.AvailableProfiles = 'Profili disponibili'
 L.PrintVersionDesc = 'Mostra la versione corrente'
 
---dragFrame tooltips
-L.ShowConfig = '<Clic Destro> per configurare.'
-L.HideBar = '<Clic Centrale o Shift+Clic Destro> per nascondere.'
-L.ShowBar = '<Clic Centrale o Shift+Clic Destro> per mostrare.'
-L.SetAlpha = "<Rotella del mouse> per impostare l'opacità (|cffffffff%d|r)"
-
 --minimap button stuff
 L.ConfigEnterTip = '<Clic Sinistro> per entrare nella modalità configurazione.'
 L.ConfigExitTip = '<Clic Sinistro> per uscire dalla modalità configurazione.'
 L.BindingEnterTip = '<Shift+Clic Sinistro> per entrare nella modalità assegnazione.'
 L.BindingExitTip = '<Shift+Clic Sinistro> per uscire dalla modalità assegnazione.'
 L.ShowOptionsTip = '<Clic Destro> per mostrare il menù opzioni.'
-
---helper dialog stuff
-L.ConfigMode = 'Modalità Configurazione'
-L.ConfigModeHelp = '<Trascina> qualsiasi barra per muoverla, <Clic Destro> per configurare e <Clic Centrale> o <Shift+Clic Destro> per cambiare la visibilità.'
 
 --bar tooltips
 L.TipRollBar = 'Mostra la finestra dei tiri del bottino quando ci si trova in un gruppo.'

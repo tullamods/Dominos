@@ -123,32 +123,6 @@ Addon:AddOptionsPanelOptions("general", {
             width = "full",
         },
 
-        {
-            type = "toggle",
-            name = L.StickyBars,
-
-            get = function()
-                return ParentAddon:Sticky()
-            end,
-
-            set = function(_, enable)
-                ParentAddon:SetSticky(enable)
-            end,
-            width = 1.5,
-        },
-
-        {
-            type = "toggle",
-            name = L.LinkedOpacity,
-            get = function()
-                return ParentAddon:IsLinkedOpacityEnabled()
-            end,
-            set = function(_, enable)
-                ParentAddon:SetLinkedOpacity(enable)
-            end,
-            width = 1.5,
-        },
-
         { type = "header", name = L.ActionBarBehavior },
 
         actionBarSizeOption,

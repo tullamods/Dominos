@@ -8,8 +8,8 @@ local PowerBar = Addon:CreateClass('Frame', Addon.Frame)
 function PowerBar:New()
 	local frame = PowerBar.proto.New(self, 'encounter')
 
-	frame:ShowInOverrideUI(true)
-	frame:ShowInPetBattleUI(true)
+	frame:SetShowInOverrideUI(true)
+	frame:SetShowInPetBattleUI(true)
 	frame:Layout()
 
 	return frame

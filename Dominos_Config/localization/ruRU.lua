@@ -32,8 +32,8 @@ L.EnterBindingMode = 'Горячие клавиши...'
 L.EnterConfigMode = 'Настройка панелей...'
 L.ActionBarSettings = 'Быстрая панель %d: настройки'
 L.ShowTooltips = 'Показать подсказки'
-L.StickyBars = 'Липкие панели'
 L.ShowMinimapButton = 'Показать иконку на миникарте'
+L.StickyBars = 'Липкие панели'
 
 --totems
 L.ShowTotems = 'Показать тотемы'
@@ -41,3 +41,11 @@ L.ShowTotemRecall = 'Показать пересоздание'
 L.Width = 'Ширина'
 L.Height = 'Высота'
 L.Texture = 'Текстура'
+
+-- config mode
+L.ConfigMode = 'Режим конфигурирования'
+L.ConfigModeHelp = '<Схватите> любую панель для перемещения.  <ПКМ> для настройки.  <СКМ> или <Shift-ЛКМ> для изменения видимости'
+L.HideBar = '<СКМ или Shift-ПКМ> для скрытия'
+L.SetAlpha = '<КолесоМыши> для установки прозрачности (|cffffffff%d|r)'
+L.ShowBar = '<СКП или Shift-ПКМ> для показа'
+L.ShowConfig = '<ПКМ> для конфигурирования'

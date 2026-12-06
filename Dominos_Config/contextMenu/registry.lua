@@ -4,6 +4,7 @@
 -- also be plain values. softLimits is explained in controls/slider.lua
 
 local _, Addon = ...
+local ParentAddon = Addon:GetParent()
 local L = Addon:GetLocale()
 
 local MAX_BAR_HEIGHT_PIXELS = 64
@@ -55,7 +56,7 @@ local function toPixels(bar, uiUnits)
 end
 
 local function fromPixels(bar, pixels)
-    return pixels * PixelUtil.GetPixelToUIUnitFactor() / bar:GetEffectiveScale()
+    return ParentAddon:PixelsToUI(bar, pixels)
 end
 
 local Controls = {}
@@ -283,16 +284,16 @@ Controls.ShowInOverrideUICheck = {
     type = 'check',
     name = L.ShowInOverrideUI,
     available = 'CanShowInOverrideUI',
-    get = 'ShowingInOverrideUI',
-    set = 'ShowInOverrideUI'
+    get = 'GetShowInOverrideUI',
+    set = 'SetShowInOverrideUI'
 }
 
 Controls.ShowInPetBattleUICheck = {
     type = 'check',
     name = L.ShowInPetBattleUI,
     available = 'CanShowInPetBattleUI',
-    get = 'ShowingInPetBattleUI',
-    set = 'ShowInPetBattleUI'
+    get = 'GetShowInPetBattleUI',
+    set = 'SetShowInPetBattleUI'
 }
 
 -- headers in the Advanced panel that other menus insert controls next to

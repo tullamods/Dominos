@@ -7,7 +7,7 @@ local L = LibStub("AceLocale-3.0"):NewLocale("Dominos-Config", "enUS", true)
 
 -- general options
 L.ActionBarBehavior = "Action Bar Behavior"
-L.ActionBarNumber = _G.HUD_EDIT_MODE_ACTION_BAR_LABEL
+L.ActionBarNumber = HUD_EDIT_MODE_ACTION_BAR_LABEL
 L.ActionBarSize = "Action Bar Size"
 L.ActionBarSizeCustom = "Custom (%dx%d)"
 L.ActionBarSizeDesc = "Changes your action bar layout"
@@ -15,23 +15,24 @@ L.ActionBarSizeValue = "%dx%d"
 L.ActionButtonLookAndFeel = "Action Button Look & Feel"
 L.EnterBindingMode = "Bind Keys..."
 L.EnterConfigMode = "Configure Bars..."
-L.LinkedOpacity = "Docked bars inherit opacity"
+L.LinkedOpacity = "Docked Bars Inherit Visibility"
+L.LinkedOpacityTooltip = "When enabled, docked bars inherit the visibility and opacity settings of the bar they're attached to"
 L.ManageActions = "Manage Actions..."
-L.OutOfCombat = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_OUT_OF_COMBAT
+L.OutOfCombat = HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_OUT_OF_COMBAT
 L.PossessBar = "Override Bar"
-L.PossessBarDesc = "What action bar to display special actions on when possessing an enemy and in certain encounters"
-L.RCUFocus = _G.FOCUS
+L.PossessBarDesc = "Which action bar to display special actions on when possessing an enemy and in certain encounters"
+L.RCUFocus = FOCUS
 L.RCUPlayer = "Self"
-L.RCUToT = _G.SHOW_TARGET_OF_TARGET_TEXT
+L.RCUToT = SHOW_TARGET_OF_TARGET_TEXT
 L.RightClickUnit = "Right Click Target"
 L.ShowBindingText = "Show Binding Text"
 L.ShowCountText = "Show Count Text"
-L.ShowEmptyButtons = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_ALWAYS_SHOW_BUTTONS
+L.ShowEmptyButtons = HUD_EDIT_MODE_SETTING_ACTION_BAR_ALWAYS_SHOW_BUTTONS
 L.ShowEquippedItemBorders = "Show Equipped Item Borders"
 L.ShowMacroText = "Show Macro Text"
 L.ShowMinimapButton = "Show Minimap Button"
 L.ShowOverrideUI = "Use Blizzard Override Action Bar"
-L.ShowOverrideUIDesc = "Display the Blizzard override UI when piloting a vehicle, and other situations"
+L.ShowOverrideUIDesc = "Display the Blizzard override UI when piloting a vehicle, and in other situations"
 L.ShowSpellAnimations = "Show Spell Animations"
 L.ShowSpellGlows = "Show Spell Overlay Glows"
 L.ShowTooltips = "Show Tooltips"
@@ -39,12 +40,13 @@ L.ShowTotemRecall = "Show Totemic Recall"
 L.ShowTotems = "Show Totem Slots"
 L.SplitTotemBars = "Split Totem Bars"
 L.StickyBars = "Sticky Bars"
+L.StickyBarsTooltip = "Snaps bars to other bars, screen edges, and the grid (when shown)"
 L.ThemeActionButtons = "Theme Action Buttons (Requires Reload)"
-L.ThemeActionButtonsDesc = "Applies some custom style adjustments to action buttons when enabled, and leave them untouched when not"
+L.ThemeActionButtonsDesc = "Applies some custom style adjustments to action buttons when enabled, and leaves them untouched when not"
 
 -- action button coloring
 L.Color = COLOR
-L.Colors = _G.COLORS
+L.Colors = COLORS
 
 -- profiles
 L.CopyProfile = "Copy Profile..."
@@ -53,8 +55,8 @@ L.ResetProfile = "Reset Profile..."
 L.Set = "Set"
 
 -- bar menus
-L.Advanced = _G.ADVANCED_LABEL
-L.Appearance = _G.APPEARANCE_LABEL
+L.Advanced = ADVANCED_LABEL
+L.Appearance = APPEARANCE_LABEL
 L.Bar = "Bar %d"
 L.Behavior = "Behavior"
 L.ClickThrough = "Enable Click Through"
@@ -86,18 +88,18 @@ L.FrameStrata_BACKGROUND = BACKGROUND
 L.FrameStrata_HIGH = HIGH
 L.FrameStrata_LOW = LOW
 L.FrameStrata_MEDIUM = "Medium"
-L.General = _G.GENERAL
+L.General = GENERAL
 L.Height = "Height"
 L.Layout = "Layout"
-L.LayoutDirection = _G.HUD_EDIT_MODE_SETTING_MICRO_MENU_ORDER or "Order"
+L.LayoutDirection = HUD_EDIT_MODE_SETTING_MICRO_MENU_ORDER or "Order"
 L.LayoutLeftDown = "Top Right"
 L.LayoutLeftUp = "Bottom Right"
 L.LayoutRightDown = "Top Left"
 L.LayoutRightUp = "Bottom Left"
 L.MouseoverFading = "Mouseover Fading"
 L.NumButtons = "# of Buttons"
-L.NumColumns = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_NUM_COLUMNS
-L.Opacity = _G.OPACITY
+L.NumColumns = HUD_EDIT_MODE_SETTING_ACTION_BAR_NUM_COLUMNS
+L.Opacity = OPACITY
 L.Padding = "Padding"
 L.Preset = "Preset"
 L.RowOffset = "Row Offset"
@@ -117,13 +119,13 @@ L.ShowInPetBattleUI = "Show With Pet Battle UI"
 
 -- show states
 L.CustomConditions = "Macro Conditionals"
-L.ShowAlways = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS
-L.ShowCustom = _G.CUSTOM
-L.ShowInCombat = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_IN_COMBAT
+L.ShowAlways = HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_ALWAYS
+L.ShowCustom = CUSTOM
+L.ShowInCombat = HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_IN_COMBAT
 L.ShowInCombatOrWithTarget = "In Combat or With Target"
-L.ShowNever = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_HIDDEN
+L.ShowNever = HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_HIDDEN
 L.ShowNotMounted = "When Not Mounted"
-L.ShowOutOfCombat = _G.HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_OUT_OF_COMBAT
+L.ShowOutOfCombat = HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_OUT_OF_COMBAT
 L.ShowStates = "Show States"
 L.ShowStatesDescription = "Enter a macro conditional that results in show, hide, or an opacity value from 0 to 100. For example: [combat]100;50"
 L.ShowWithTarget = "With Target"
@@ -137,14 +139,33 @@ L.PagingClear = "Clear"
 L.PagingUnavailable = "%s (unavailable)"
 L.PagingUnset = "Unset"
 L.QuickPaging = "Quick Paging"
-L.Targeting = _G.BINDING_HEADER_TARGETING
+L.Targeting = BINDING_HEADER_TARGETING
 
 -- action book
 L.ActionBook = "Action Book"
 L.ShowWithSpellbook = "Show with Spellbook"
 
+-- config mode
+-- left out of short bar names, space separated
+L.ShortNameSkippedWords = "Bar Bars"
+L.AlignmentGridSpacing = "Grid Spacing"
+L.AlignmentGridSpacingTooltip = "How far apart grid lines are"
+L.SkipSnapTip = "Hold %s to skip snapping"
+L.CycleBarsTip = "Shift scroll to cycle bars"
+L.ConfigMode = 'Configuration Mode'
+L.ConfigModeHelp = 'Drag any bar to move it.\nRight click or Shift click to open a bar\'s configuration menu.'
+L.Hidden = HUD_EDIT_MODE_SETTING_ACTION_BAR_VISIBLE_SETTING_HIDDEN
+L.HideBar = 'Middle click or Shift right click to hide'
+L.KeyboardMovementTip = 'Drag or use arrow keys to move'
+L.SetAlpha = 'Scroll to change opacity (|cffffffff%d%%|r)'
+L.ShowAlignmentGrid = HUD_EDIT_MODE_SHOW_GRID
+L.ShowBar = 'Middle click or Shift right click to show'
+L.ShowConfig = 'Right click or Shift click to configure'
+L.Shown = "Shown"
+L.Undocked = 'Undocked'
+
 -- paging states
-L.State_DRAGONRIDING = _G.GENERIC_TRAIT_FRAME_DRAGONRIDING_TITLE
+L.State_DRAGONRIDING = GENERIC_TRAIT_FRAME_DRAGONRIDING_TITLE
 L.State_HARM = "Harm"
 L.State_HELP = "Help"
 L.State_NOTARGET = "No Target"

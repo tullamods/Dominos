@@ -167,7 +167,7 @@ end
 
 -- titan panel moves these frames unless told another addon is positioning them
 function ExtraAbilityBarModule:ApplyTitanPanelWorkarounds()
-    local adjust = _G.TitanMovable_AddonAdjust
+    local adjust = TitanMovable_AddonAdjust
     if not adjust then return end
 
     if ExtraAbilityContainer then

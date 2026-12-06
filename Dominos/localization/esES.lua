@@ -44,22 +44,12 @@ L.ListDesc = 'Listar todos los perfiles'
 L.AvailableProfiles = 'Perfiles disponibles'
 L.PrintVersionDesc = 'Imprimir la versión actual'
 
---dragFrame tooltips
-L.ShowConfig = '<Click Derecho> para configurar'
-L.HideBar = '<Click Central o Shift-Click Derecho> para ocultar'
-L.ShowBar = '<Click Central o Shift-Click Derecho> para mostrar'
-L.SetAlpha = '<Rueda> para establecer la opacidad (|cffffffff%d|r)'
-
 --minimap button stuff
 L.ConfigEnterTip = '<Click Izquierdo> para entrar del modo configuración'
 L.ConfigExitTip = '<Click Izquierdo> para salir del modo configuración'
 L.BindingEnterTip = '<Shift-Click Izquierdo> para entrar al modo de blindeos'
 L.BindingExitTip = '<Shift-Click Izquierdo> para salir del modo de blindeos'
 L.ShowOptionsTip = '<Click Derecho> para mostrar el menú de opciones'
-
---helper dialog stuff
-L.ConfigMode = 'Modo configuración'
-L.ConfigModeHelp = '<Arrastra> cualquier barra para moverla.  <Click Derecho> para configurar.  <Click Central> o <Shift-Click Derecho> para activar o desactivar la visibilidad'
 
 --bar tooltips
 L.TipRollBar = 'Muestra los objetos para tirar dados cuando se esta en grupo o raid'
