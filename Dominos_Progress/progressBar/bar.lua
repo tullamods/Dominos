@@ -11,7 +11,9 @@ local NATIVE_BORDER_ATLAS = 'UI-HUD-ExperienceBar-Frame'
 local NATIVE_BACKGROUND_ATLAS = 'UI-HUD-ExperienceBar-Background'
 local NATIVE_DIVIDER_ATLAS = 'ui-hud-experiencebar-divider'
 local NATIVE_FONT = 'TextStatusBarText'
-local MIN_DIVIDER_WIDTH = 1
+
+-- the spacing when none's saved. 0 leaves no gaps, so no dividers
+local DEFAULT_DIVIDER_WIDTH = 1
 
 -- the stock look for modes without fill art
 local PLAIN_TEXTURE = [[Interface\TargetingFrame\UI-StatusBar]]
@@ -577,7 +579,14 @@ end
 function ProgressBar:GetSegmentMetrics()
 	local pixel = Dominos:PixelsToUI(self, 1)
 	local count = self:GetSegmentCount()
-	local divW = math.max(snapToPixel(self:GetDividerWidth(), pixel), pixel)
+	local spacing = self:GetDividerWidth()
+	local divW = 0
+
+	-- no spacing leaves the segments touching. any spacing is at least a pixel
+	if spacing > 0 then
+		divW = math.max(snapToPixel(spacing, pixel), pixel)
+	end
+
 	local segW = (self:GetDesiredWidth() - (count - 1) * divW) / count
 	return segW, divW, pixel
 end
@@ -589,7 +598,7 @@ function ProgressBar:SetDividerWidth(width)
 end
 
 function ProgressBar:GetDividerWidth()
-	return math.max(self.sets.spacing or MIN_DIVIDER_WIDTH, MIN_DIVIDER_WIDTH)
+	return math.max(self.sets.spacing or DEFAULT_DIVIDER_WIDTH, 0)
 end
 
 function ProgressBar:HasBorderArt()
@@ -622,13 +631,13 @@ function ProgressBar:UpdateBorder()
 end
 
 -- the stock dividers go with the border. otherwise the gaps between segments
--- are left empty, and there's nothing to make
+-- are left empty, and there's nothing to make. no spacing leaves no gaps
 ---@param showBorder boolean
 function ProgressBar:UpdateDividers(showBorder)
 	local dividers = self.dividers
 	local divCount = 0
 
-	if showBorder and atlasExists(NATIVE_DIVIDER_ATLAS) then
+	if showBorder and self:GetDividerWidth() > 0 and atlasExists(NATIVE_DIVIDER_ATLAS) then
 		local height = self:GetDesiredHeight()
 		local padW = self:GetPadding()
 		local segW, divW, pixel = self:GetSegmentMetrics()
