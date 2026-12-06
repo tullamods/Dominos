@@ -151,14 +151,13 @@ function BarSnapshots:CreateAll(bars)
     local names = {}
 
     for _, bar in ipairs(bars) do
-        tinsert(barSnapshots, createBarSnapshot(bar, bar:GetDisplayName()))
+        local name = bar:GetDisplayName()
+
+        tinsert(barSnapshots, createBarSnapshot(bar, name))
+        tinsert(names, name)
     end
 
     table.sort(barSnapshots, compareBarIds)
-
-    for _, barSnapshot in ipairs(barSnapshots) do
-        tinsert(names, barSnapshot.name)
-    end
 
     local shortNames = Addon.ShortNames:Get(names)
 

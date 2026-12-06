@@ -199,7 +199,7 @@ end
 -- State
 --------------------------------------------------------------------------------
 
--- lit, raised, and nudged: the gesture's bar, else the hovered one
+-- highlighted, raised, and nudged: the gesture's bar, else the hovered one
 function ShellMixin:GetFocusedBar()
     local state = self.state
     local gesture = state.gesture
@@ -207,7 +207,12 @@ function ShellMixin:GetFocusedBar()
     return gesture and gesture.bar or state.hovered
 end
 
+-- a cycle's raise brings an enter for the bar it already hovered
 function ShellMixin:SetHovered(bar)
+    if self.state.hovered == bar then
+        return
+    end
+
     self.state.hovered = bar
     self:MarkDirty()
 end
@@ -537,7 +542,7 @@ function ShellMixin:IsBarUnderCursor(bar)
     return dragFrame:IsShown() and dragFrame:IsMouseOver()
 end
 
--- top first
+-- in no order. the list is reused
 function ShellMixin:GetBarSnapshotsUnderCursor()
     wipe(stack)
 
@@ -547,22 +552,11 @@ function ShellMixin:GetBarSnapshotsUnderCursor()
         end
     end
 
-    table.sort(stack, compareLevels)
-
     return stack
 end
 
--- for the tooltip, so it doesn't sort
 function ShellMixin:CountBarsUnderCursor()
-    local count = 0
-
-    for _, barSnapshot in ipairs(self.barSnapshots) do
-        if self:IsBarUnderCursor(barSnapshot.bar) then
-            count = count + 1
-        end
-    end
-
-    return count
+    return #self:GetBarSnapshotsUnderCursor()
 end
 
 -- not mid drag, which keeps focus on the dragged bar
@@ -573,6 +567,9 @@ function ShellMixin:CycleBarsUnderCursor(delta)
 
     local barSnapshots = self:GetBarSnapshotsUnderCursor()
     local count = #barSnapshots
+
+    -- top first
+    table.sort(barSnapshots, compareLevels)
 
     if count < 2 then
         return

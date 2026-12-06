@@ -5,9 +5,6 @@
 local _, Addon = ...
 local ParentAddon = Addon:GetParent()
 
--- Edit Mode's grid, so the two look alike
-local LINE_PIXELS = 1
-
 --------------------------------------------------------------------------------
 -- API
 --------------------------------------------------------------------------------
@@ -116,14 +113,12 @@ function AlignmentGridMixin:PaintLines()
     -- this, right here. clearing after keeps that from doubling the lines
     self:ClearLines()
 
-    -- a line fills the pixel after it, so the right and top edges go a pixel
-    -- in, to stay on screen
     for _, x in ipairs(screenLines.xs) do
-        self:PaintLine(self.screenLinePool, true, Clamp(x, 0, width - LINE_PIXELS), pixel)
+        self:PaintLine(self.screenLinePool, true, Addon:KeepPixelLineOnScreen(x, width), pixel)
     end
 
     for _, y in ipairs(screenLines.ys) do
-        self:PaintLine(self.screenLinePool, false, Clamp(y, 0, height - LINE_PIXELS), pixel)
+        self:PaintLine(self.screenLinePool, false, Addon:KeepPixelLineOnScreen(y, height), pixel)
     end
 
     -- the center, and any line landing on an edge, are drawn already
@@ -140,22 +135,11 @@ function AlignmentGridMixin:PaintLines()
     end
 end
 
--- at: in pixels, from the left for a vertical line, else from the bottom.
--- pixel: one pixel in ui units
+-- at: in pixels, from the left for a vertical line, else from the bottom
 function AlignmentGridMixin:PaintLine(pool, vertical, at, pixel)
     local line = pool:Acquire()
-    local offset = at * pixel
 
-    if vertical then
-        line:SetPoint('TOPLEFT', self, 'TOPLEFT', offset, 0)
-        line:SetPoint('BOTTOMLEFT', self, 'BOTTOMLEFT', offset, 0)
-        line:SetWidth(LINE_PIXELS * pixel)
-    else
-        line:SetPoint('BOTTOMLEFT', self, 'BOTTOMLEFT', 0, offset)
-        line:SetPoint('BOTTOMRIGHT', self, 'BOTTOMRIGHT', 0, offset)
-        line:SetHeight(LINE_PIXELS * pixel)
-    end
-
+    Addon:PlacePixelLine(line, self, vertical, at, pixel)
     line:Show()
 end
 

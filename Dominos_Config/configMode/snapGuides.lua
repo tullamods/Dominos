@@ -5,8 +5,6 @@
 local _, Addon = ...
 local ParentAddon = Addon:GetParent()
 
-local GUIDE_PIXELS = 1
-
 -- like Edit Mode's magnetism lines, but softer
 local GUIDE_COLOR = CreateColor(1, 0, 0, 0.6)
 
@@ -52,39 +50,6 @@ function SnapGuidesMixin:HideDrag()
     self:Hide()
 end
 
--- with no from, it runs the whole screen
-local function placeGuide(guide, parent, vertical, at, from, to, pixel)
-    guide:ClearAllPoints()
-
-    if vertical then
-        if from then
-            guide:SetPoint('BOTTOMLEFT', parent, 'BOTTOMLEFT', at * pixel, from * pixel)
-            guide:SetHeight((to - from) * pixel)
-        else
-            guide:SetPoint('TOPLEFT', parent, 'TOPLEFT', at * pixel, 0)
-            guide:SetPoint('BOTTOMLEFT', parent, 'BOTTOMLEFT', at * pixel, 0)
-        end
-
-        guide:SetWidth(GUIDE_PIXELS * pixel)
-    else
-        if from then
-            guide:SetPoint('BOTTOMLEFT', parent, 'BOTTOMLEFT', from * pixel, at * pixel)
-            guide:SetWidth((to - from) * pixel)
-        else
-            guide:SetPoint('BOTTOMLEFT', parent, 'BOTTOMLEFT', 0, at * pixel)
-            guide:SetPoint('BOTTOMRIGHT', parent, 'BOTTOMRIGHT', 0, at * pixel)
-        end
-
-        guide:SetHeight(GUIDE_PIXELS * pixel)
-    end
-end
-
--- a guide fills the pixels after its position, so one on the screen's right
--- or top edge would sit just off screen. pulled back inside
-local function keepOnScreen(at, size)
-    return Clamp(at, 0, size - GUIDE_PIXELS)
-end
-
 function SnapGuidesMixin:ShowSnap(snap)
     if not snap then
         self.verticalGuide:Hide()
@@ -97,11 +62,11 @@ function SnapGuidesMixin:ShowSnap(snap)
     local width, height = Addon:GetScreenPixelSize()
 
     if snap.x then
-        placeGuide(self.verticalGuide, self, true, keepOnScreen(snap.x, width), snap.xFrom, snap.xTo, pixel)
+        Addon:PlacePixelLine(self.verticalGuide, self, true, Addon:KeepPixelLineOnScreen(snap.x, width), pixel, snap.xFrom, snap.xTo)
     end
 
     if snap.y then
-        placeGuide(self.horizontalGuide, self, false, keepOnScreen(snap.y, height), snap.yFrom, snap.yTo, pixel)
+        Addon:PlacePixelLine(self.horizontalGuide, self, false, Addon:KeepPixelLineOnScreen(snap.y, height), pixel, snap.yFrom, snap.yTo)
     end
 
     self.verticalGuide:SetShown(snap.x ~= nil)

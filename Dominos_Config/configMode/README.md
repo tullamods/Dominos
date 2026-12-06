@@ -78,7 +78,7 @@ everything on it sets its own strata.
   and never know the shell.
 - Painters depend on nothing, pure modules only on pure modules.
 - Nothing reads another file at load time.
-- Context menus are a sibling, not a part (see `contextMenu/README.md`).
+- Context menus are a sibling, not a part.
 - Bars are read and written only through `Frame`'s public methods (below),
   never their settings or anchors.
 - An inactive config mode does no work. Bar callbacks, grid callbacks, ui
@@ -153,9 +153,9 @@ runs the gesture's `Update`.
 
 ## State
 
-The shell's `state` is the only copy. Its writers live in `shell.lua`'s State,
-Gestures and Cycling sections. Each one marks dirty, and the refresh copies
-what it needs into the snapshots.
+The shell's `state` is the only copy. Its writers live in `shell.lua`'s State
+and Gestures sections. Each one marks dirty, and the refresh copies what it
+needs into the snapshots.
 
 - `hovered`: the bar under the cursor, as `OnEnter`, `OnLeave` and cycling
   report it.

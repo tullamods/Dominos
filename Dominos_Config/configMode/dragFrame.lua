@@ -98,22 +98,7 @@ function DragFrameMixin:Render(barSnapshot)
     local style = getStyle(barSnapshot)
 
     self:UpdateFrameLevel(barSnapshot)
-    self.fill:Hide()
-
-    if barSnapshot.selected then
-        self.border:Paint(
-            barSnapshot.width,
-            barSnapshot.height,
-            barSnapshot.covered,
-            barSnapshot.seams,
-            SELECTED_BORDER_PIXELS,
-            SELECTED_BORDER_COLOR,
-            style.dashed
-        )
-    else
-        self:RenderBar(barSnapshot, style)
-    end
-
+    self:RenderBar(barSnapshot, style)
     self:RenderCaption(barSnapshot, style)
     self:Show()
 end
@@ -145,7 +130,11 @@ function DragFrameMixin:RenderBar(barSnapshot, style)
         fill = highlighted and style.anchorHighlightFill or style.anchorFill
     end
 
-    if highlighted then
+    if barSnapshot.selected then
+        pixels = SELECTED_BORDER_PIXELS
+        borderColor = SELECTED_BORDER_COLOR
+        fill = nil
+    elseif highlighted then
         pixels = pixels + BORDER_HIGHLIGHT_EXTRA_PIXELS
         borderColor = BORDER_HIGHLIGHT_COLOR
     end
@@ -164,6 +153,8 @@ function DragFrameMixin:RenderBar(barSnapshot, style)
     if fill and not barSnapshot.preview then
         self.fill:SetColorTexture(fill:GetRGBA())
         self.fill:Show()
+    else
+        self.fill:Hide()
     end
 end
 

@@ -152,7 +152,8 @@ function DragMixin:GetSnap()
     )
 end
 
--- where it would land, from the screen's top left
+-- where it would land, from the screen's top left. a snap comes from
+-- GetSnap, which read the bar's rect
 function DragMixin:GetPositionText(snap)
     local bar = self.bar
 
@@ -161,9 +162,8 @@ function DragMixin:GetPositionText(snap)
     end
 
     local _, parentHeight = bar:GetParentPixelSize()
-    local _, _, _, height = bar:GetPixelRect()
 
-    return ('(%d, %d)'):format(snap.left, Round(parentHeight - (snap.bottom + height)))
+    return Addon:FormatPositionText(Round(snap.left), Round(parentHeight - (snap.bottom + self.rect.height)))
 end
 
 --------------------------------------------------------------------------------
