@@ -90,7 +90,6 @@ end
 -- Snapshots
 --------------------------------------------------------------------------------
 
--- the fields are described in README.md
 local function createBarSnapshot(bar, name)
     return {
         bar = bar,

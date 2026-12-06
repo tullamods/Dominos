@@ -251,7 +251,7 @@ local function spanGuides(result, moving, xBar, yBar, dockBar)
 end
 
 -- where a moving rect would snap, without moving anything, so the same answer
--- can be drawn while dragging and applied on drop. the rules are in README.md.
+-- can be drawn while dragging and applied on drop.
 -- bars: other bars' rects, each with its bar. screenLines: the screen's
 -- lines, gridLines: the grid's while it's shown, else nil (both { xs, ys }, from
 -- AlignmentGrid)

@@ -48,8 +48,9 @@ end
 
 local AlignmentGridMixin = {}
 
--- a pool per color, so no line changes color while the backdrop fades (see
--- README.md). the screen's lines are highlighted, as they always snap
+-- a pool per color, so no line changes color while the backdrop fades (colors
+-- repainted mid animation can stick). the screen's lines are highlighted, as
+-- they always snap
 function AlignmentGridMixin:OnLoad()
     self.screenLinePool = self:CreateLinePool(EDIT_MODE_GRID_CENTER_LINE_COLOR)
     self.gridLinePool = self:CreateLinePool(EDIT_MODE_GRID_LINE_COLOR)

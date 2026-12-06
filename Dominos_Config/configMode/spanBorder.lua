@@ -167,7 +167,7 @@ local function paintSegment(border, edge, from, to, alpha)
     placeSegment(segment, edge, from, to, border.thickness, border.pixel)
 
     -- solid segments get their color from the texture, not the vertex color,
-    -- to work around some rendering issues (see README.md). dashes are white,
+    -- as wow can skip repainting a vertex alpha only change. dashes are white,
     -- so tinted
     if border.dashed then
         paintDashes(segment, edge, from, to)
