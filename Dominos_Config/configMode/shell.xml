@@ -1,0 +1,40 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!-- every script before any frame, so the mixins exist when frames load -->
+	<Script file="input.lua"/>
+	<Script file="dragFrame\border.lua"/>
+	<Script file="dragFrame\label.lua"/>
+	<Script file="dragFrame\frame.lua"/>
+	<Script file="barSnapshots.lua"/>
+	<Script file="snap.lua"/>
+	<Script file="shortNames.lua"/>
+	<Script file="guides.lua"/>
+	<Script file="help.lua"/>
+	<Script file="shell.lua"/>
+
+	<Frame name="DominosConfigMode" parent="UIParent" setAllPoints="true" frameStrata="BACKGROUND" mixin="DominosConfigModeShellMixin">
+		<Frames>
+			<Frame parentKey="Backdrop" setAllPoints="true" hidden="true"/>
+			<Frame parentKey="Overlay" setAllPoints="true" hidden="true">
+				<Scripts>
+					<OnShow>
+						self:GetParent():OnOverlayShow()
+					</OnShow>
+					<OnHide>
+						self:GetParent():OnOverlayHide()
+					</OnHide>
+					<OnUpdate>
+						self:GetParent():OnOverlayUpdate()
+					</OnUpdate>
+					<!-- the ui scale changed, so pixel sizes did too -->
+					<OnSizeChanged>
+						self:GetParent():MarkDirty()
+					</OnSizeChanged>
+				</Scripts>
+			</Frame>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEvent method="OnEvent"/>
+		</Scripts>
+	</Frame>
+</Ui>

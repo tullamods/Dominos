@@ -30,13 +30,4 @@ slots\pagePicker.lua
 slots\actionBook.lua
 options\general.lua
 options\profiles.lua
-configMode\input.lua
-configMode\dragFrame\border.lua
-configMode\dragFrame\label.lua
-configMode\dragFrame\frame.lua
-configMode\barSnapshots.lua
-configMode\snap.lua
-configMode\shortNames.lua
-configMode\guides.lua
-configMode\ui.lua
-configMode\help.lua
+configMode\shell.xml

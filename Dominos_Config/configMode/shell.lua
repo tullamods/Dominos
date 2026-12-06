@@ -1,7 +1,7 @@
 --------------------------------------------------------------------------------
--- Config Mode UI - what's shown while bars are unlocked: the darkened
--- backdrop, a drag frame over each bar, and the state they're drawn from.
--- how it fits together is in README.md
+-- Shell - config mode's root frame (DominosConfigMode in shell.xml): the
+-- darkened backdrop, a drag frame over each bar, and the state they're drawn
+-- from. how it fits together is in README.md
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -19,59 +19,121 @@ local FEEDBACK_SECONDS = 0.5
 -- under the cursor
 local NUDGE_WINDOW_SECONDS = 1
 
-local ConfigModeUI = Addon:NewModule('ConfigModeUI', 'AceEvent-3.0')
+-- followed only while the overlay's shown, which reads every bar anyway
+local BAR_CALLBACK_METHODS = {
+    -- an options change, a bar count, the progress bars' one bar mode
+    BAR_ACQUIRED = 'MarkBarsChanged',
+    BAR_RELEASED = 'MarkBarsChanged',
 
--- only the State section's methods (and dragging's, and cycling's) write it.
--- end times are GetTime()'s
-ConfigModeUI.state = {
-    hovered = nil,
-    -- reused: no bar when nothing's nudged
-    nudge = { bar = nil, endTime = 0 },
-    -- bar -> true, while its menu is open
-    selected = {},
-    -- reused: no bar when there's no feedback
-    feedback = { bar = nil, text = nil, preview = false, endTime = 0 },
-    drag = nil,
-    -- only UpdateFocused writes this
-    focused = nil
+    -- these fire as bars load, and once per bar when a change reaches a
+    -- group, so they only mark dirty
+    BAR_DISPLAY_LAYER_UPDATED = 'MarkDirty',
+    BAR_DISPLAY_LEVEL_UPDATED = 'MarkDirty',
+    BAR_PLACEMENT_UPDATED = 'MarkDirty',
+    BAR_VISIBILITY_UPDATED = 'MarkDirty'
 }
 
--- sorted by bar id (see AcquireDragFrames)
-ConfigModeUI.activeDragFrames = {}
+-- pixel sizes change with these, even when UIParent's size in ui units
+-- doesn't (so OnSizeChanged doesn't fire)
+local PIXEL_SIZE_EVENTS = {
+    'UI_SCALE_CHANGED',
+    'DISPLAY_SIZE_CHANGED'
+}
 
--- in the same order as activeDragFrames
-ConfigModeUI.barSnapshots = {}
-ConfigModeUI.barSnapshotsByBar = {}
+local ShellMixin = {}
 
 --------------------------------------------------------------------------------
 -- Events
 --------------------------------------------------------------------------------
 
-function ConfigModeUI:OnInitialize()
-    -- darkens the screen, and holds the grid. it's the only thing that fades,
-    -- so nothing that repaints can go on it (see README.md)
-    local backdrop = CreateFrame('Frame', nil, UIParent)
+function ShellMixin:OnLoad()
+    -- only the State section's methods (and dragging's, and cycling's) write
+    -- it. end times are GetTime()'s
+    self.state = {
+        hovered = nil,
+        -- reused: no bar when nothing's nudged
+        nudge = { bar = nil, endTime = 0 },
+        -- bar -> true, while its menu is open
+        selected = {},
+        -- reused: no bar when there's no feedback
+        feedback = { bar = nil, text = nil, preview = false, endTime = 0 },
+        drag = nil,
+        -- only UpdateFocused writes this
+        focused = nil
+    }
 
-    backdrop:SetFrameStrata('BACKGROUND')
-    backdrop:EnableMouse(false)
-    backdrop:SetAllPoints(backdrop:GetParent())
-    backdrop:Hide()
+    -- sorted by bar id (see AcquireDragFrames)
+    self.activeDragFrames = {}
 
+    -- in the same order as activeDragFrames
+    self.barSnapshots = {}
+    self.barSnapshotsByBar = {}
+
+    -- Dominos_Config loads on demand, after the first layout has loaded
+    self.layoutLoaded = true
+
+    self:LoadBackdrop()
+
+    -- drag frames and the drag's guides. shows and hides at once
+    self.Overlay:SetFrameLevel(self.Backdrop:GetFrameLevel() + 1)
+
+    self.nudgeKeys = Addon:CreateNudgeKeys(function(dx, dy)
+        self:NudgeBar(self.state.focused, dx, dy)
+    end)
+
+    -- at the focused drag frame's level, so it gets keys as early as that
+    -- would. a Frame, not a Button, so it doesn't take the mouse
+    local keyboardFrame = CreateFrame('Frame', nil, self.Overlay)
+
+    keyboardFrame:SetFrameStrata('DIALOG')
+    keyboardFrame:SetFrameLevel(Addon.DragFrame.RAISED_LEVEL)
+    keyboardFrame:SetAllPoints()
+    keyboardFrame:EnableKeyboard(false)
+    keyboardFrame:SetPropagateKeyboardInput(true)
+    keyboardFrame:SetScript('OnKeyDown', function(_, key) self:OnKeyDown(key) end)
+    keyboardFrame:SetScript('OnKeyUp', function(_, key) self:OnKeyUp(key) end)
+
+    self.keyboardFrame = keyboardFrame
+
+    self.dragFramePool = CreateUnsecuredObjectPool(
+        function()
+            return Addon.DragFrame:Create(self.Overlay)
+        end,
+        function(_, dragFrame)
+            dragFrame:SetBar(nil)
+        end
+    )
+
+    self.onRefreshDue = function()
+        self:Refresh()
+    end
+
+    Addon.Guides:OnLoad(self.Backdrop, self.Overlay)
+    Addon.HelpDialog:OnLoad(self.Overlay)
+
+    -- drag frames still call up to the shell, until Input takes their scripts
+    Addon.Shell = self
+
+    self:RegisterEvent('PLAYER_REGEN_DISABLED')
+
+    ParentAddon.RegisterCallback(self, 'CONFIG_MODE_ENABLED', 'UpdateShown')
+    ParentAddon.RegisterCallback(self, 'CONFIG_MODE_DISABLED', 'UpdateShown')
+    ParentAddon.RegisterCallback(self, 'LAYOUT_LOADED')
+    ParentAddon.RegisterCallback(self, 'LAYOUT_UNLOADED')
+    ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_SHOWN')
+    ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_HIDDEN')
+
+    self:UpdateShown()
+end
+
+-- darkens the screen, and holds the grid. it's the only thing that fades,
+-- so nothing that repaints can go on it (see README.md)
+function ShellMixin:LoadBackdrop()
+    local backdrop = self.Backdrop
     local bg = backdrop:CreateTexture(nil, 'BACKGROUND')
 
     bg:SetColorTexture(BACKDROP_COLOR:GetRGBA())
     bg:SetAllPoints(backdrop)
-
-    self.backdrop = backdrop
-
-    -- drag frames and the drag's guides. shows and hides at once
-    self.frame = CreateFrame('Frame', nil, UIParent)
-
-    self.frame:SetFrameStrata('BACKGROUND')
-    self.frame:SetFrameLevel(backdrop:GetFrameLevel() + 1)
-    self.frame:EnableMouse(false)
-    self.frame:SetAllPoints(self.frame:GetParent())
-    self.frame:Hide()
 
     local backdropFadeIn = backdrop:CreateAnimationGroup()
 
@@ -96,91 +158,41 @@ function ConfigModeUI:OnInitialize()
     fadeOut:SetDuration(BACKDROP_FADE_SECONDS)
 
     self.backdropFadeOut = backdropFadeOut
+end
 
-    self.nudgeKeys = Addon:CreateNudgeKeys(function(dx, dy)
-        self:NudgeBar(self.state.focused, dx, dy)
-    end)
+function ShellMixin:OnEvent(event, ...)
+    self[event](self, event, ...)
+end
 
-    -- at the focused drag frame's level, so it gets keys as early as that
-    -- would. a Frame, not a Button, so it doesn't take the mouse
-    local keyboardFrame = CreateFrame('Frame', nil, self.frame)
-
-    keyboardFrame:SetFrameStrata('DIALOG')
-    keyboardFrame:SetFrameLevel(Addon.DragFrame.RAISED_LEVEL)
-    keyboardFrame:SetAllPoints()
-    keyboardFrame:EnableKeyboard(false)
-    keyboardFrame:SetPropagateKeyboardInput(true)
-    keyboardFrame:SetScript('OnKeyDown', function(_, key) self:OnKeyDown(key) end)
-    keyboardFrame:SetScript('OnKeyUp', function(_, key) self:OnKeyUp(key) end)
-
-    self.keyboardFrame = keyboardFrame
-
-    self.dragFramePool = CreateUnsecuredObjectPool(
-        function()
-            return Addon.DragFrame:Create(self.frame)
-        end,
-        function(_, dragFrame)
-            dragFrame:SetBar(nil)
-        end
-    )
-
-    self.frame:SetScript("OnShow", function() self:OnShow() end)
-    self.frame:SetScript("OnHide", function() self:OnHide() end)
-    self.frame:SetScript("OnUpdate", function() self:OnUpdate() end)
-
-    -- the ui scale changed, so pixel sizes did too
-    self.frame:SetScript("OnSizeChanged", function() self:MarkDirty() end)
-
-    self.onRefreshDue = function()
-        self:Refresh()
+function ShellMixin:OnOverlayShow()
+    for callback, method in pairs(BAR_CALLBACK_METHODS) do
+        ParentAddon.RegisterCallback(self, callback, method)
     end
 
-    Addon.Guides:OnLoad(backdrop, self.frame)
-    Addon.HelpDialog:OnLoad(self.frame)
-end
+    for _, event in ipairs(PIXEL_SIZE_EVENTS) do
+        self:RegisterEvent(event)
+    end
 
-function ConfigModeUI:OnEnable()
-    self:RegisterEvent('PLAYER_REGEN_DISABLED')
-
-    -- pixel sizes change with the ui scale and resolution, even when UIParent's
-    -- size in ui units doesn't (so OnSizeChanged doesn't fire)
-    self:RegisterEvent('UI_SCALE_CHANGED', 'MarkDirty')
-    self:RegisterEvent('DISPLAY_SIZE_CHANGED', 'MarkDirty')
-
-    ParentAddon.RegisterCallback(self, 'CONFIG_MODE_ENABLED')
-    ParentAddon.RegisterCallback(self, 'CONFIG_MODE_DISABLED')
-    ParentAddon.RegisterCallback(self, 'LAYOUT_UNLOADED')
-    ParentAddon.RegisterCallback(self, 'LAYOUT_LOADED')
-    -- an options change, a bar count, the progress bars' one bar mode
-    ParentAddon.RegisterCallback(self, 'BAR_ACQUIRED', 'MarkBarsChanged')
-    ParentAddon.RegisterCallback(self, 'BAR_RELEASED', 'MarkBarsChanged')
-
-    -- these fire as bars load, and once per bar when a change reaches a
-    -- group, so they only mark dirty
-    ParentAddon.RegisterCallback(self, 'BAR_DISPLAY_LAYER_UPDATED', 'MarkDirty')
-    ParentAddon.RegisterCallback(self, 'BAR_DISPLAY_LEVEL_UPDATED', 'MarkDirty')
-    ParentAddon.RegisterCallback(self, 'BAR_PLACEMENT_UPDATED', 'MarkDirty')
-    ParentAddon.RegisterCallback(self, 'BAR_VISIBILITY_UPDATED', 'MarkDirty')
-
-    ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_SHOWN')
-    ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_HIDDEN')
-
-    self:SetShown(not (ParentAddon:Locked() or InCombatLockdown()))
-end
-
-function ConfigModeUI:OnShow()
     self.retryUntil = nil
     self:AcquireDragFrames()
     self:MarkDirty()
 end
 
-function ConfigModeUI:OnHide()
+function ShellMixin:OnOverlayHide()
     self:StopInteractions()
     self:ReleaseDragFrames()
+
+    for callback in pairs(BAR_CALLBACK_METHODS) do
+        ParentAddon.UnregisterCallback(self, callback)
+    end
+
+    for _, event in ipairs(PIXEL_SIZE_EVENTS) do
+        self:UnregisterEvent(event)
+    end
 end
 
 -- only runs while shown, so hiding stops timers and drags alike
-function ConfigModeUI:OnUpdate()
+function ShellMixin:OnOverlayUpdate()
     local state = self.state
     local now = GetTime()
 
@@ -201,54 +213,53 @@ function ConfigModeUI:OnUpdate()
     end
 end
 
-function ConfigModeUI:CONTEXT_MENU_SHOWN(_, bar)
+function ShellMixin:UI_SCALE_CHANGED()
+    self:MarkDirty()
+end
+
+function ShellMixin:DISPLAY_SIZE_CHANGED()
+    self:MarkDirty()
+end
+
+function ShellMixin:CONTEXT_MENU_SHOWN(_, bar)
     self:SetSelected(bar, true)
 end
 
-function ConfigModeUI:CONTEXT_MENU_HIDDEN(_, bar)
+function ShellMixin:CONTEXT_MENU_HIDDEN(_, bar)
     self:SetSelected(bar, false)
 end
 
-function ConfigModeUI:CONFIG_MODE_ENABLED()
-    self:SetShown(not InCombatLockdown())
-end
-
-function ConfigModeUI:CONFIG_MODE_DISABLED()
-    -- menus belong to config mode. left open, they could change bars in combat
-    Addon.ContextMenus:CloseAll()
-    self:SetShown(false)
-end
-
 -- leaves config mode for good, as coming back on its own after combat would
--- be a surprise. fires just before lockdown, while protected calls still work
-function ConfigModeUI:PLAYER_REGEN_DISABLED()
-    self:SetShown(false)
-
+-- be a surprise. fires just before lockdown, while protected calls still
+-- work. CONFIG_MODE_DISABLED does the hiding, right away
+function ShellMixin:PLAYER_REGEN_DISABLED()
     ParentAddon:SetLock(true)
 end
 
-function ConfigModeUI:LAYOUT_LOADED()
-    if not (ParentAddon:Locked() or InCombatLockdown()) then
-        self.frame:Show()
-    end
+function ShellMixin:LAYOUT_LOADED()
+    self.layoutLoaded = true
+    self:UpdateShown()
 end
 
-function ConfigModeUI:LAYOUT_UNLOADED()
-    self.frame:Hide()
+function ShellMixin:LAYOUT_UNLOADED()
+    self.layoutLoaded = false
+    self:UpdateShown()
 end
 
 --------------------------------------------------------------------------------
 -- Properties
 --------------------------------------------------------------------------------
 
-function ConfigModeUI:SetShown(shown)
-    self.frame:SetShown(shown)
+-- the backdrop stays up across a layout unload. drag frames need bars
+function ShellMixin:UpdateShown()
+    local active = not (ParentAddon:Locked() or InCombatLockdown())
 
-    if shown then
-        self.backdrop:Show()
-        self:FadeInBackdrop()
-    elseif self.backdrop:IsShown() then
-        self:FadeOutBackdrop()
+    self.Overlay:SetShown(active and self.layoutLoaded)
+
+    if active then
+        self:ShowBackdrop()
+    else
+        self:HideBackdrop()
     end
 end
 
@@ -257,7 +268,7 @@ end
 --------------------------------------------------------------------------------
 
 -- a held key stops, rather than carry on moving another bar
-function ConfigModeUI:UpdateFocused()
+function ShellMixin:UpdateFocused()
     local state = self.state
     local focused = state.drag and state.drag.bar or state.nudge.bar or state.hovered
 
@@ -271,13 +282,13 @@ function ConfigModeUI:UpdateFocused()
     self:MarkDirty()
 end
 
-function ConfigModeUI:SetHovered(bar)
+function ShellMixin:SetHovered(bar)
     self.state.hovered = bar
     self:UpdateFocused()
 end
 
 -- a cycle may have already moved hover onto another bar
-function ConfigModeUI:ClearHovered(bar)
+function ShellMixin:ClearHovered(bar)
     if self.state.hovered == bar then
         self:SetHovered(nil)
     end
@@ -296,7 +307,7 @@ local function getPositionText(bar, undocked)
 end
 
 -- not mid drag, where it would fight StartMoving
-function ConfigModeUI:NudgeBar(bar, dx, dy)
+function ShellMixin:NudgeBar(bar, dx, dy)
     if not bar or self.state.drag then
         return
     end
@@ -311,19 +322,19 @@ function ConfigModeUI:NudgeBar(bar, dx, dy)
     self:UpdateFocused()
 end
 
-function ConfigModeUI:StopNudging()
+function ShellMixin:StopNudging()
     self.state.nudge.bar = nil
     self:UpdateFocused()
 end
 
 -- StopInteractions leaves this alone, as menus close on their own
-function ConfigModeUI:SetSelected(bar, selected)
+function ShellMixin:SetSelected(bar, selected)
     self.state.selected[bar] = selected or nil
     self:MarkDirty()
 end
 
 -- preview leaves the bar's fill off too, so an opacity change shows
-function ConfigModeUI:ShowFeedback(bar, text, preview)
+function ShellMixin:ShowFeedback(bar, text, preview)
     local feedback = self.state.feedback
 
     feedback.bar = bar
@@ -334,7 +345,7 @@ function ConfigModeUI:ShowFeedback(bar, text, preview)
     self:MarkDirty()
 end
 
-function ConfigModeUI:HideFeedback()
+function ShellMixin:HideFeedback()
     local feedback = self.state.feedback
 
     if feedback.bar then
@@ -345,7 +356,7 @@ function ConfigModeUI:HideFeedback()
 end
 
 -- the drag first, since dropping a bar shows where it landed
-function ConfigModeUI:StopInteractions()
+function ShellMixin:StopInteractions()
     self:StopDrag()
     self:HideFeedback()
     self:StopNudging()
@@ -381,7 +392,7 @@ local function getDragPositionText(bar, snap)
     return ('(%d, %d)'):format(snap.left, Round(parentHeight - (snap.bottom + height)))
 end
 
-function ConfigModeUI:StartDrag(bar)
+function ShellMixin:StartDrag(bar)
     if self.state.drag then
         return
     end
@@ -403,7 +414,7 @@ end
 
 -- the bar leaves its group on its first real move, not on mouse down, so a
 -- click on a docked bar doesn't split it for a frame
-function ConfigModeUI:UpdateDrag()
+function ShellMixin:UpdateDrag()
     local drag = self.state.drag
     local x, y = GetCursorPosition()
     local skipSnap = IsModifiedClick(Addon.DragFrame.SKIP_SNAP_CLICK)
@@ -433,7 +444,7 @@ end
 
 -- StopMovingOrSizing re-anchors even a bar that was only clicked, so that
 -- one gets its placement back
-function ConfigModeUI:StopDrag()
+function ShellMixin:StopDrag()
     local drag = self.state.drag
     if not drag then
         return
@@ -464,7 +475,7 @@ local function isDragTarget(barSnapshot, dragged)
 end
 
 -- reads the bars again, as the last refresh may predate a move
-function ConfigModeUI:GatherDragTargets(bar)
+function ShellMixin:GatherDragTargets(bar)
     self:ReadBarSnapshots()
 
     local dragged = self:GetBarSnapshot(bar)
@@ -477,14 +488,14 @@ function ConfigModeUI:GatherDragTargets(bar)
         end
     end
 
-    local width, height = bar:GetParentPixelSize()
+    local width, height = Addon:GetScreenPixelSize()
 
-    Addon.Snap:GetScreenLines(Round(width), Round(height), dragLines.screenXs, dragLines.screenYs)
+    Addon.Snap:GetScreenLines(width, height, dragLines.screenXs, dragLines.screenYs)
 
     if ParentAddon:GetAlignmentGridEnabled() then
         Addon.Snap:GetGridLines(
-            Round(width),
-            Round(height),
+            width,
+            height,
             ParentAddon:GetAlignmentGridSpacing(),
             dragGridXs,
             dragGridYs
@@ -498,7 +509,7 @@ function ConfigModeUI:GatherDragTargets(bar)
     end
 end
 
-function ConfigModeUI:GetDragSnap(bar)
+function ShellMixin:GetDragSnap(bar)
     if not ParentAddon:Sticky() or IsModifiedClick(Addon.DragFrame.SKIP_SNAP_CLICK) then
         return
     end
@@ -520,7 +531,7 @@ end
 -- Bar actions
 --------------------------------------------------------------------------------
 
-function ConfigModeUI:ToggleBarShown(bar)
+function ShellMixin:ToggleBarShown(bar)
     if bar:FrameIsShown() then
         bar:HideFrame()
         self:ShowFeedback(bar, L.Hidden)
@@ -531,14 +542,14 @@ function ConfigModeUI:ToggleBarShown(bar)
 end
 
 -- direction: 1 or -1
-function ConfigModeUI:StepBarOpacity(bar, direction)
+function ShellMixin:StepBarOpacity(bar, direction)
     local opacity = Clamp(bar:GetFrameAlpha() + OPACITY_STEP * direction, 0, 1)
 
     bar:SetFrameAlpha(opacity)
     self:ShowFeedback(bar, ('%s %s'):format(FormatPercentage(opacity, true), OPACITY), true)
 end
 
-function ConfigModeUI:OpenBarMenu(bar)
+function ShellMixin:OpenBarMenu(bar)
     bar:ShowMenu()
 end
 
@@ -546,29 +557,32 @@ end
 -- Actions
 --------------------------------------------------------------------------------
 
-function ConfigModeUI:FadeInBackdrop()
-    if self.backdropFadeOut:IsPlaying() then
-        self.backdropFadeOut:Stop()
+-- fades in, unless it's in or on its way. a layout load mustn't replay it
+function ShellMixin:ShowBackdrop()
+    local backdrop = self.Backdrop
+
+    if backdrop:IsShown() and not self.backdropFadeOut:IsPlaying() then
+        return
     end
 
-    if not self.backdropFadeIn:IsPlaying() then
-        self.backdropFadeIn:Play()
-    end
+    self.backdropFadeOut:Stop()
+    backdrop:Show()
+    self.backdropFadeIn:Play()
 end
 
-function ConfigModeUI:FadeOutBackdrop()
-    if self.backdropFadeIn:IsPlaying() then
-        self.backdropFadeIn:Stop()
+-- fades out, then hides
+function ShellMixin:HideBackdrop()
+    if not self.Backdrop:IsShown() or self.backdropFadeOut:IsPlaying() then
+        return
     end
 
-    if not self.backdropFadeOut:IsPlaying() then
-        self.backdropFadeOut:Play()
-    end
+    self.backdropFadeIn:Stop()
+    self.backdropFadeOut:Play()
 end
 
 -- one redraw next frame, however many changes come in. one change can touch
 -- several bars (docking), so everything's redrawn
-function ConfigModeUI:MarkDirty()
+function ShellMixin:MarkDirty()
     if self.dirty then
         return
     end
@@ -577,9 +591,9 @@ function ConfigModeUI:MarkDirty()
     RunNextFrame(self.onRefreshDue)
 end
 
--- rebuilt on the next OnUpdate, as this fires partway through a module
--- loading or unloading its bars
-function ConfigModeUI:MarkBarsChanged()
+-- rebuilt on the overlay's next OnUpdate, as this fires partway through a
+-- module loading or unloading its bars
+function ShellMixin:MarkBarsChanged()
     self.barsChanged = true
 end
 
@@ -600,10 +614,10 @@ local function readBarSnapshot(barSnapshot)
     return hasRect
 end
 
-function ConfigModeUI:Refresh()
+function ShellMixin:Refresh()
     self.dirty = false
 
-    if not self.frame:IsShown() then
+    if not self.Overlay:IsShown() then
         return
     end
 
@@ -620,7 +634,7 @@ function ConfigModeUI:Refresh()
 end
 
 -- returns whether every bar had a rect
-function ConfigModeUI:ReadBarSnapshots()
+function ShellMixin:ReadBarSnapshots()
     local barSnapshots = self.barSnapshots
     local state = self.state
     local feedback = state.feedback
@@ -661,7 +675,7 @@ end
 
 -- a bar just created or shown can have no rect yet. gives up after a bit, in
 -- case one never comes
-function ConfigModeUI:RetryIfMissingRects(allHaveRects)
+function ShellMixin:RetryIfMissingRects(allHaveRects)
     if allHaveRects then
         self.retryUntil = nil
         return
@@ -689,7 +703,7 @@ local function compareLevels(a, b)
     return a:GetBaseFrameLevel() > b:GetBaseFrameLevel()
 end
 
-function ConfigModeUI:GetDragFramesUnderCursor()
+function ShellMixin:GetDragFramesUnderCursor()
     wipe(stack)
 
     for _, dragFrame in ipairs(self.activeDragFrames) do
@@ -703,12 +717,12 @@ function ConfigModeUI:GetDragFramesUnderCursor()
     return stack
 end
 
-function ConfigModeUI:CountDragFramesUnderCursor()
+function ShellMixin:CountDragFramesUnderCursor()
     return #self:GetDragFramesUnderCursor()
 end
 
 -- not mid drag, which keeps focus on the dragged bar
-function ConfigModeUI:CycleBarsUnderCursor(delta)
+function ShellMixin:CycleBarsUnderCursor(delta)
     if self.state.drag then
         return
     end
@@ -744,13 +758,13 @@ end
 --------------------------------------------------------------------------------
 
 -- the keys it doesn't use pass through
-function ConfigModeUI:OnKeyDown(key)
+function ShellMixin:OnKeyDown(key)
     self.keyboardFrame:SetPropagateKeyboardInput(not self.nudgeKeys:KeyDown(key))
 end
 
 -- key ups always pass through, or the game could miss one for a key it saw
 -- go down (say, walking before hovering a bar) and keep moving
-function ConfigModeUI:OnKeyUp(key)
+function ShellMixin:OnKeyUp(key)
     self.keyboardFrame:SetPropagateKeyboardInput(true)
     self.nudgeKeys:KeyUp(key)
 end
@@ -776,7 +790,7 @@ local function compareBarIds(a, b)
     return tostring(aId) < tostring(bId)
 end
 
-function ConfigModeUI:AcquireDragFrames()
+function ShellMixin:AcquireDragFrames()
     local activeDragFrames = self.activeDragFrames
 
     for _, bar in ParentAddon.Frame:GetAll() do
@@ -802,7 +816,7 @@ function ConfigModeUI:AcquireDragFrames()
     self:UpdateShortNames()
 end
 
-function ConfigModeUI:ReleaseDragFrames()
+function ShellMixin:ReleaseDragFrames()
     self.dragFramePool:ReleaseAll()
     wipe(self.activeDragFrames)
     wipe(self.barSnapshots)
@@ -810,7 +824,7 @@ function ConfigModeUI:ReleaseDragFrames()
 end
 
 -- stops first, so a drag ends on the bars it started with
-function ConfigModeUI:RebuildDragFrames()
+function ShellMixin:RebuildDragFrames()
     self:StopInteractions()
     self:ReleaseDragFrames()
     self:AcquireDragFrames()
@@ -819,7 +833,7 @@ end
 
 -- short names have to differ from every other bar's, so they're worked out
 -- together
-function ConfigModeUI:UpdateShortNames()
+function ShellMixin:UpdateShortNames()
     local activeDragFrames = self.activeDragFrames
     local names = {}
 
@@ -835,7 +849,7 @@ function ConfigModeUI:UpdateShortNames()
 end
 
 -- nothing for a frame that isn't a bar
-function ConfigModeUI:GetBarSnapshot(bar)
+function ShellMixin:GetBarSnapshot(bar)
     return self.barSnapshotsByBar[bar]
 end
 
@@ -843,4 +857,7 @@ end
 -- exports
 --------------------------------------------------------------------------------
 
-Addon.ConfigModeUI = ConfigModeUI
+Addon.ShellMixin = ShellMixin
+
+-- for shell.xml: only newer clients' xml can name a mixin on the addon table
+DominosConfigModeShellMixin = ShellMixin

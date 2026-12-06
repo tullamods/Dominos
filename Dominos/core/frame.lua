@@ -455,6 +455,8 @@ function Frame:SetFrameAlpha(alpha)
     end
 
     self:UpdateAlpha()
+
+    fireBarCallback(self, 'BAR_ALPHA_UPDATED', self:GetFrameAlpha())
 end
 
 function Frame:GetFrameAlpha()

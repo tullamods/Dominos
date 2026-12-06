@@ -29,16 +29,13 @@ local Guides = {
 
 -- the grid goes on the backdrop, so it fades with it. the drag goes on parent
 function Guides:OnLoad(backdrop, parent)
-    -- pixel sizes change with the ui scale and resolution even when the
-    -- frame's size doesn't
     local frame = CreateFrame('Frame', nil, backdrop)
 
     frame:SetAllPoints()
-    frame:SetScript('OnShow', function() self:UpdateGrid() end)
+    frame:SetScript('OnShow', function() self:OnGridShow() end)
+    frame:SetScript('OnHide', function() self:OnGridHide() end)
     frame:SetScript('OnSizeChanged', function() self:UpdateGrid() end)
     frame:SetScript('OnEvent', function() self:UpdateGrid() end)
-    frame:RegisterEvent('UI_SCALE_CHANGED')
-    frame:RegisterEvent('DISPLAY_SIZE_CHANGED')
 
     self.frame = frame
 
@@ -80,9 +77,32 @@ function Guides:OnLoad(backdrop, parent)
 
     self.dragFeedback = CreateFrame('Frame', nil, snapFrame)
     self.dragFeedbackLabel = Addon:CreateDragFrameLabel(self.dragFeedback)
+end
+
+-- followed only while shown, as showing draws it anyway. pixel sizes change
+-- with the ui scale and resolution even when the frame's size doesn't
+function Guides:OnGridShow()
+    local frame = self.frame
+
+    frame:RegisterEvent('UI_SCALE_CHANGED')
+    frame:RegisterEvent('DISPLAY_SIZE_CHANGED')
 
     ParentAddon.RegisterCallback(self, 'ALIGNMENT_GRID_ENABLED', 'UpdateGrid')
     ParentAddon.RegisterCallback(self, 'ALIGNMENT_GRID_SPACING_CHANGED', 'UpdateGrid')
+
+    self:UpdateGrid()
+end
+
+function Guides:OnGridHide()
+    local frame = self.frame
+
+    frame:UnregisterEvent('UI_SCALE_CHANGED')
+    frame:UnregisterEvent('DISPLAY_SIZE_CHANGED')
+
+    ParentAddon.UnregisterCallback(self, 'ALIGNMENT_GRID_ENABLED')
+    ParentAddon.UnregisterCallback(self, 'ALIGNMENT_GRID_SPACING_CHANGED')
+
+    self:ClearGrid()
 end
 
 --------------------------------------------------------------------------------
@@ -109,16 +129,11 @@ function Guides:PaintGrid()
     local thickness = GRID_LINE_PIXELS * pixel
     local xs = self.gridXs
     local ys = self.gridYs
+    local width, height = Addon:GetScreenPixelSize()
 
-    -- the first size read can lay the frame out, which runs OnSizeChanged and
-    -- so this, right here. clearing after keeps that from doubling the lines
-    Addon.Snap:GetGridLines(
-        Round(frame:GetWidth() / pixel),
-        Round(frame:GetHeight() / pixel),
-        ParentAddon:GetAlignmentGridSpacing(),
-        xs,
-        ys
-    )
+    -- a size read can lay frames out, which can run OnSizeChanged and so
+    -- this, right here. clearing after keeps that from doubling the lines
+    Addon.Snap:GetGridLines(width, height, ParentAddon:GetAlignmentGridSpacing(), xs, ys)
 
     self:ClearGrid()
 
@@ -156,7 +171,7 @@ function Guides:ClearGrid()
 end
 
 --------------------------------------------------------------------------------
--- Dragging - drawn as the cursor moves, outside ConfigModeUI's refresh
+-- Dragging - drawn as the cursor moves, outside the shell's refresh
 --------------------------------------------------------------------------------
 
 -- dragged: the bar's snapshot

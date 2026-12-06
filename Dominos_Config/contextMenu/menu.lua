@@ -510,9 +510,36 @@ function Manager:ACTIONBAR_COUNT_UPDATED()
     end)
 end
 
+-- a bar changed outside its menu, say by config mode's mouse wheel
+function Manager:MarkBarMenuDirty(_, bar)
+    local menu = menus[bar]
+
+    if menu and open[menu] then
+        self:MarkDirty()
+    end
+end
+
+-- menus belong to config mode. left open, they could change bars in combat
+function Manager:CONFIG_MODE_DISABLED()
+    self:CloseAll()
+end
+
 function Manager:LAYOUT_UNLOADING()
     self:CloseAll()
 end
 
 ParentAddon.RegisterCallback(Manager, 'ACTIONBAR_COUNT_UPDATED')
+ParentAddon.RegisterCallback(Manager, 'CONFIG_MODE_DISABLED')
 ParentAddon.RegisterCallback(Manager, 'LAYOUT_UNLOADING')
+
+local BAR_UPDATE_CALLBACKS = {
+    'BAR_ALPHA_UPDATED',
+    'BAR_DISPLAY_LAYER_UPDATED',
+    'BAR_DISPLAY_LEVEL_UPDATED',
+    'BAR_PLACEMENT_UPDATED',
+    'BAR_VISIBILITY_UPDATED'
+}
+
+for _, callback in ipairs(BAR_UPDATE_CALLBACKS) do
+    ParentAddon.RegisterCallback(Manager, callback, 'MarkBarMenuDirty')
+end

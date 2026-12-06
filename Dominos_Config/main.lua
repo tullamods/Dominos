@@ -91,6 +91,14 @@ function Addon:CreateCrispTexture(parent, layer, subLevel)
     return texture
 end
 
+-- UIParent's size in whole pixels. bars are all on UIParent, so it's what
+-- they move within, and what snapping and the grid line up to
+function Addon:GetScreenPixelSize()
+    local pixel = ParentAddon:PixelsToUI(UIParent, 1)
+
+    return Round(UIParent:GetWidth() / pixel), Round(UIParent:GetHeight() / pixel)
+end
+
 --------------------------------------------------------------------------------
 -- Exports
 --------------------------------------------------------------------------------

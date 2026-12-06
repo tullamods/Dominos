@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
 -- Drag Frame - the button over each bar in config mode. it draws the bar from
--- its snapshot, and passes clicks, drags and the wheel on to ConfigModeUI
+-- its snapshot, and passes clicks, drags and the wheel on to the shell
 --------------------------------------------------------------------------------
 
 local AddonName, Addon = ...
@@ -111,7 +111,7 @@ function DragFrame:OnLoad(parent)
     frame:SetScript('OnMouseDown', function(_, button) self:OnMouseDown(button) end)
     frame:SetScript('OnMouseUp', function(_, button) self:OnMouseUp(button) end)
     frame:SetScript('OnMouseWheel', function(_, delta) self:OnMouseWheel(delta) end)
-    frame:SetScript('OnSizeChanged', function() Addon.ConfigModeUI:MarkDirty() end)
+    frame:SetScript('OnSizeChanged', function() Addon.Shell:MarkDirty() end)
     frame.UpdateTooltip = function() self:UpdateTooltip() end
 
     self.frame = frame
@@ -123,7 +123,7 @@ function DragFrame:OnLoad(parent)
 
     self.label = Addon:CreateDragFrameLabel(frame)
 
-    -- kept here so it pools with the frame. only ConfigModeUI writes it
+    -- kept here so it pools with the frame. only the shell writes it
     self.barSnapshot = Addon.BarSnapshots:Create()
 end
 
@@ -141,7 +141,7 @@ function DragFrame:OnBarChanged(bar)
         return
     end
 
-    -- ConfigModeUI sets the short name, as it has to differ from every other
+    -- the shell sets the short name, as it has to differ from every other
     -- bar's
     self.name = bar:GetDisplayName()
     self.shortName = nil
@@ -168,21 +168,21 @@ end
 function DragFrame:OnClick(button)
     if button == 'RightButton' then
         if IsModifierKeyDown() then
-            Addon.ConfigModeUI:ToggleBarShown(self.bar)
+            Addon.Shell:ToggleBarShown(self.bar)
         else
-            Addon.ConfigModeUI:OpenBarMenu(self.bar)
+            Addon.Shell:OpenBarMenu(self.bar)
         end
     elseif button == 'LeftButton' then
         if isMenuClick() then
-            Addon.ConfigModeUI:OpenBarMenu(self.bar)
+            Addon.Shell:OpenBarMenu(self.bar)
         end
     elseif button == 'MiddleButton' then
-        Addon.ConfigModeUI:ToggleBarShown(self.bar)
+        Addon.Shell:ToggleBarShown(self.bar)
     end
 end
 
 function DragFrame:OnEnter()
-    Addon.ConfigModeUI:SetHovered(self.bar)
+    Addon.Shell:SetHovered(self.bar)
     self:ShowTooltip()
 end
 
@@ -191,7 +191,7 @@ function DragFrame:OnLeave()
         GameTooltip:Hide()
     end
 
-    Addon.ConfigModeUI:ClearHovered(self.bar)
+    Addon.Shell:ClearHovered(self.bar)
 end
 
 function DragFrame:ShowTooltip()
@@ -223,7 +223,7 @@ function DragFrame:UpdateTooltip()
 
     GameTooltip_AddInstructionLine(tooltip, L.KeyboardMovementTip)
 
-    if Addon.ConfigModeUI:CountDragFramesUnderCursor() > 1 then
+    if Addon.Shell:CountDragFramesUnderCursor() > 1 then
         GameTooltip_AddInstructionLine(tooltip, L.CycleBarsTip)
     end
 
@@ -239,14 +239,14 @@ end
 
 function DragFrame:OnMouseDown(button)
     if button == 'LeftButton' and not isMenuClick() then
-        Addon.ConfigModeUI:StartDrag(self.bar)
+        Addon.Shell:StartDrag(self.bar)
     end
 end
 
 -- only the button that starts a drag ends it
 function DragFrame:OnMouseUp(button)
     if button == 'LeftButton' then
-        Addon.ConfigModeUI:StopDrag()
+        Addon.Shell:StopDrag()
     end
 end
 
@@ -254,9 +254,9 @@ end
 -- reached. not any modifier: alt skips snapping
 function DragFrame:OnMouseWheel(delta)
     if IsShiftKeyDown() then
-        Addon.ConfigModeUI:CycleBarsUnderCursor(delta)
+        Addon.Shell:CycleBarsUnderCursor(delta)
     else
-        Addon.ConfigModeUI:StepBarOpacity(self.bar, delta)
+        Addon.Shell:StepBarOpacity(self.bar, delta)
     end
 end
 

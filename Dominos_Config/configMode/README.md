@@ -5,12 +5,15 @@ What's shown while bars are unlocked. How it got this way is in
 
 ## Files
 
-- `ui.lua`: `ConfigModeUI`. Owns the backdrop, the overlay, the state, the
-  drag frames and the refresh. Every write to a bar goes through it.
+- `shell.xml`: loads every script, then declares the root frame
+  (`DominosConfigMode`) with its `Backdrop` and `Overlay`.
+- `shell.lua`: `ShellMixin`, the root frame's mixin. Owns the backdrop, the
+  overlay, the state, the drag frames and the refresh. Every write to a bar
+  goes through it.
 - `barSnapshots.lua`: plain tables, one per bar. `Build` works out docked
   groups and where outlines merge. It's pure, with specs.
 - `dragFrame/frame.lua`: the button over each bar. Draws from its snapshot
-  and passes input on to `ConfigModeUI`.
+  and passes input on to the shell.
 - `dragFrame/border.lua`, `dragFrame/label.lua`: painters. They keep nothing
   but their widgets, and `Paint` takes everything it draws.
 - `guides.lua`: the alignment grid, and the drag's snap guides, snap target
@@ -41,7 +44,7 @@ refresh. Every way a drag ends calls `Guides:HideDrag`.
 
 ## State
 
-`ConfigModeUI.state` is the only copy. Its writers live in `ui.lua`'s State,
+The shell's `state` is the only copy. Its writers live in `shell.lua`'s State,
 Dragging and Cycling sections. Each one marks dirty, and the refresh copies
 what it needs into the snapshots.
 
@@ -97,7 +100,7 @@ and 20-30), one list per edge, in pixels from the bar's top left. Top and
 bottom run left to right, left and right top to bottom.
 
 Snapshots live on the drag frames so they pool with them, but only
-`ConfigModeUI` and `Build` write them.
+the shell and `Build` write them.
 
 ## Groups and outlines
 
