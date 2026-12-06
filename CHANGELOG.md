@@ -6,6 +6,24 @@
 > settings before upgrading just in case. You also need to restart WoW, 
 > otherwise you'll see a Bindings_Mainline.xml not found error.
 
+## 12.2.0
+
+### Configuration Mode
+
+Rewrote configuration mode's UI. Highlights:
+
+* Docked bars now all share the same outline
+* Hidden bars are rendered a bit more hidden, with dashed borders
+* Snapping guides now show up when moving bars around the screen
+* The alignment grid now draws from the center. Sizing is now in pixels
+* Keyboard movement now supports holding down a key. Hold shift to move in 10x increments
+* Escape now works for closing out context menus and configuration mode itself
+
+### Other
+
+* Progress bar segment spacing can once again be set to 0
+* Rested % is now shown in the XP bar's tooltip
+
 ## 12.1.2
 
 * Fixed an issue with progress bar divider sizing that could cause odd 
