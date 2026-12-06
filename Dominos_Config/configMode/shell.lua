@@ -8,16 +8,9 @@ local _, Addon = ...
 local ParentAddon = Addon:GetParent()
 local L = Addon:GetLocale()
 
-local BACKDROP_COLOR = CreateColor(0, 0, 0, 0.7)
-
-local BACKDROP_FADE_SECONDS = 0.2
 local RECT_RETRY_SECONDS = 0.5
 local OPACITY_STEP = 0.05
 local FEEDBACK_SECONDS = 0.5
-
--- keys stay on the nudged bar this long, since nudging moves it out from
--- under the cursor
-local NUDGE_WINDOW_SECONDS = 1
 
 -- followed only while the overlay's shown, which reads every bar anyway
 local BAR_CALLBACK_METHODS = {
@@ -47,58 +40,38 @@ local ShellMixin = {}
 --------------------------------------------------------------------------------
 
 function ShellMixin:OnLoad()
-    -- only the State section's methods (and dragging's, and cycling's) write
-    -- it. end times are GetTime()'s
+    -- only the State and Gestures sections' methods write it. end times are
+    -- GetTime()'s
     self.state = {
         hovered = nil,
-        -- reused: no bar when nothing's nudged
-        nudge = { bar = nil, endTime = 0 },
-        -- bar -> true, while its menu is open
+        -- bar -> the order its menu opened in, while it's open
         selected = {},
         -- reused: no bar when there's no feedback
         feedback = { bar = nil, text = nil, preview = false, endTime = 0 },
-        drag = nil,
-        -- only UpdateFocused writes this
-        focused = nil
+        -- the Drag or Nudge going, if any
+        gesture = nil
     }
 
-    -- sorted by bar id (see AcquireDragFrames)
-    self.activeDragFrames = {}
-
-    -- in the same order as activeDragFrames
+    -- made fresh on each show and bar list change, and dropped on hide. in
+    -- bar id order (see BarSnapshots:CreateAll)
     self.barSnapshots = {}
     self.barSnapshotsByBar = {}
+    self.dragFramesByBar = {}
 
     -- Dominos_Config loads on demand, after the first layout has loaded
     self.layoutLoaded = true
 
-    self:LoadBackdrop()
+    -- counts menus opened, to order selected
+    self.menuOpenCount = 0
 
-    -- drag frames and the drag's guides. shows and hides at once
-    self.Overlay:SetFrameLevel(self.Backdrop:GetFrameLevel() + 1)
+    -- Input, on the keyboard frame
+    self.input = self.Overlay.Keyboard
+    self.input:Init(self)
 
-    self.nudgeKeys = Addon:CreateNudgeKeys(function(dx, dy)
-        self:NudgeBar(self.state.focused, dx, dy)
-    end)
-
-    -- at the focused drag frame's level, so it gets keys as early as that
-    -- would. a Frame, not a Button, so it doesn't take the mouse
-    local keyboardFrame = CreateFrame('Frame', nil, self.Overlay)
-
-    keyboardFrame:SetFrameStrata('DIALOG')
-    keyboardFrame:SetFrameLevel(Addon.DragFrame.RAISED_LEVEL)
-    keyboardFrame:SetAllPoints()
-    keyboardFrame:EnableKeyboard(false)
-    keyboardFrame:SetPropagateKeyboardInput(true)
-    keyboardFrame:SetScript('OnKeyDown', function(_, key) self:OnKeyDown(key) end)
-    keyboardFrame:SetScript('OnKeyUp', function(_, key) self:OnKeyUp(key) end)
-
-    self.keyboardFrame = keyboardFrame
-
-    self.dragFramePool = CreateUnsecuredObjectPool(
-        function()
-            return Addon.DragFrame:Create(self.Overlay)
-        end,
+    self.dragFramePool = CreateUnsecuredFramePool(
+        'Button',
+        self.Overlay,
+        'DominosConfigModeDragFrameTemplate',
         function(_, dragFrame)
             dragFrame:SetBar(nil)
         end
@@ -108,11 +81,9 @@ function ShellMixin:OnLoad()
         self:Refresh()
     end
 
-    Addon.Guides:OnLoad(self.Backdrop, self.Overlay)
-    Addon.HelpDialog:OnLoad(self.Overlay)
-
-    -- drag frames still call up to the shell, until Input takes their scripts
-    Addon.Shell = self
+    self.onDragFrameSizeChanged = function()
+        self:MarkDirty()
+    end
 
     self:RegisterEvent('PLAYER_REGEN_DISABLED')
 
@@ -124,40 +95,6 @@ function ShellMixin:OnLoad()
     ParentAddon.RegisterCallback(self, 'CONTEXT_MENU_HIDDEN')
 
     self:UpdateShown()
-end
-
--- darkens the screen, and holds the grid. it's the only thing that fades,
--- so nothing that repaints can go on it (see README.md)
-function ShellMixin:LoadBackdrop()
-    local backdrop = self.Backdrop
-    local bg = backdrop:CreateTexture(nil, 'BACKGROUND')
-
-    bg:SetColorTexture(BACKDROP_COLOR:GetRGBA())
-    bg:SetAllPoints(backdrop)
-
-    local backdropFadeIn = backdrop:CreateAnimationGroup()
-
-    local fadeIn = backdropFadeIn:CreateAnimation('Alpha')
-
-    fadeIn:SetFromAlpha(0)
-    fadeIn:SetToAlpha(1)
-    fadeIn:SetSmoothing('IN')
-    fadeIn:SetDuration(BACKDROP_FADE_SECONDS)
-
-    self.backdropFadeIn = backdropFadeIn
-
-    local backdropFadeOut = backdrop:CreateAnimationGroup()
-
-    backdropFadeOut:SetScript('OnFinished', function() backdrop:Hide() end)
-
-    local fadeOut = backdropFadeOut:CreateAnimation('Alpha')
-
-    fadeOut:SetFromAlpha(1)
-    fadeOut:SetToAlpha(0)
-    fadeOut:SetSmoothing('OUT')
-    fadeOut:SetDuration(BACKDROP_FADE_SECONDS)
-
-    self.backdropFadeOut = backdropFadeOut
 end
 
 function ShellMixin:OnEvent(event, ...)
@@ -191,7 +128,7 @@ function ShellMixin:OnOverlayHide()
     end
 end
 
--- only runs while shown, so hiding stops timers and drags alike
+-- the clock. only runs while shown, and hiding finishes the gesture
 function ShellMixin:OnOverlayUpdate()
     local state = self.state
     local now = GetTime()
@@ -200,16 +137,14 @@ function ShellMixin:OnOverlayUpdate()
         self:HideFeedback()
     end
 
-    if state.nudge.bar and now >= state.nudge.endTime then
-        self:StopNudging()
-    end
-
     if self.barsChanged then
         self:RebuildDragFrames()
     end
 
-    if state.drag then
-        self:UpdateDrag()
+    local gesture = state.gesture
+
+    if gesture then
+        gesture:Update(now)
     end
 end
 
@@ -257,34 +192,27 @@ function ShellMixin:UpdateShown()
     self.Overlay:SetShown(active and self.layoutLoaded)
 
     if active then
-        self:ShowBackdrop()
+        self.Backdrop:FadeIn()
     else
-        self:HideBackdrop()
+        self.Backdrop:FadeOut()
     end
 end
 
 --------------------------------------------------------------------------------
--- State - anything that writes hovered, nudge or drag ends with UpdateFocused
+-- State
 --------------------------------------------------------------------------------
 
--- a held key stops, rather than carry on moving another bar
-function ShellMixin:UpdateFocused()
+-- lit, raised, and nudged: the gesture's bar, else the hovered one
+function ShellMixin:GetFocusedBar()
     local state = self.state
-    local focused = state.drag and state.drag.bar or state.nudge.bar or state.hovered
+    local gesture = state.gesture
 
-    if focused == state.focused then
-        return
-    end
-
-    state.focused = focused
-    self.nudgeKeys:Stop()
-    self.keyboardFrame:EnableKeyboard(focused ~= nil)
-    self:MarkDirty()
+    return gesture and gesture.bar or state.hovered
 end
 
 function ShellMixin:SetHovered(bar)
     self.state.hovered = bar
-    self:UpdateFocused()
+    self:MarkDirty()
 end
 
 -- a cycle may have already moved hover onto another bar
@@ -294,42 +222,15 @@ function ShellMixin:ClearHovered(bar)
     end
 end
 
--- the bar's top left, from the screen's top left
-local function getPositionText(bar, undocked)
-    local x, y = bar:GetPixelPosition()
-    local text = ('(%d, %d)'):format(x, y)
-
-    if undocked then
-        return L.Undocked .. ' ' .. text
-    end
-
-    return text
-end
-
--- not mid drag, where it would fight StartMoving
-function ShellMixin:NudgeBar(bar, dx, dy)
-    if not bar or self.state.drag then
-        return
-    end
-
-    local nudge = self.state.nudge
-    local undocked = bar:MoveByPixels(dx, dy)
-
-    self:ShowFeedback(bar, getPositionText(bar, undocked))
-
-    nudge.bar = bar
-    nudge.endTime = GetTime() + NUDGE_WINDOW_SECONDS
-    self:UpdateFocused()
-end
-
-function ShellMixin:StopNudging()
-    self.state.nudge.bar = nil
-    self:UpdateFocused()
-end
-
 -- StopInteractions leaves this alone, as menus close on their own
 function ShellMixin:SetSelected(bar, selected)
-    self.state.selected[bar] = selected or nil
+    if selected then
+        self.menuOpenCount = self.menuOpenCount + 1
+        self.state.selected[bar] = self.menuOpenCount
+    else
+        self.state.selected[bar] = nil
+    end
+
     self:MarkDirty()
 end
 
@@ -355,176 +256,127 @@ function ShellMixin:HideFeedback()
     end
 end
 
--- the drag first, since dropping a bar shows where it landed
+-- the gesture first, since dropping a bar shows where it landed
 function ShellMixin:StopInteractions()
-    self:StopDrag()
+    local gesture = self.state.gesture
+
+    if gesture then
+        gesture:Finish()
+    end
+
     self:HideFeedback()
-    self:StopNudging()
     self:SetHovered(nil)
 end
 
 --------------------------------------------------------------------------------
--- Dragging
+-- Gestures - one at a time, each finishing itself however it ends
 --------------------------------------------------------------------------------
 
--- one drag at a time, so these are shared and reused
-local dragTargets = {}
-local dragLines = { screenXs = {}, screenYs = {} }
-local dragGridXs = {}
-local dragGridYs = {}
-local dragRect = {}
-local dragSnap = {}
+-- finishes the one going first: a drag replaces a nudge
+function ShellMixin:StartGesture(gesture)
+    local going = self.state.gesture
 
-local function hasDragMoved(drag)
-    local bar = drag.bar
-
-    return bar:GetLeft() ~= drag.startLeft or bar:GetBottom() ~= drag.startBottom
-end
-
-local function getDragPositionText(bar, snap)
-    if not snap then
-        return getPositionText(bar)
+    if going then
+        going:Finish()
     end
 
-    local _, parentHeight = bar:GetParentPixelSize()
-    local _, _, _, height = bar:GetPixelRect()
-
-    return ('(%d, %d)'):format(snap.left, Round(parentHeight - (snap.bottom + height)))
-end
-
-function ShellMixin:StartDrag(bar)
-    if self.state.drag then
-        return
-    end
-
-    self:GatherDragTargets(bar)
-
-    self.state.drag = {
-        bar = bar,
-        startLeft = bar:GetLeft(),
-        startBottom = bar:GetBottom(),
-        moved = false
-    }
-
-    -- this updates focus too
-    self:StopNudging()
-
-    bar:StartMoving()
-end
-
--- the bar leaves its group on its first real move, not on mouse down, so a
--- click on a docked bar doesn't split it for a frame
-function ShellMixin:UpdateDrag()
-    local drag = self.state.drag
-    local x, y = GetCursorPosition()
-    local skipSnap = IsModifiedClick(Addon.DragFrame.SKIP_SNAP_CLICK)
-
-    if x == drag.cursorX and y == drag.cursorY and skipSnap == drag.skipSnap then
-        return
-    end
-
-    drag.cursorX = x
-    drag.cursorY = y
-    drag.skipSnap = skipSnap
-
-    if not drag.moved then
-        if not hasDragMoved(drag) then
-            return
-        end
-
-        drag.moved = true
-        self:MarkDirty()
-    end
-
-    local bar = drag.bar
-    local snap = self:GetDragSnap(bar)
-
-    Addon.Guides:ShowDrag(self:GetBarSnapshot(bar), snap, getDragPositionText(bar, snap))
-end
-
--- StopMovingOrSizing re-anchors even a bar that was only clicked, so that
--- one gets its placement back
-function ShellMixin:StopDrag()
-    local drag = self.state.drag
-    if not drag then
-        return
-    end
-
-    local bar = drag.bar
-
-    Addon.Guides:HideDrag()
-    bar:StopMovingOrSizing()
-
-    if hasDragMoved(drag) then
-        bar:Place(self:GetDragSnap(bar))
-        self:ShowFeedback(bar, getPositionText(bar))
-    else
-        bar:RestorePlacement()
-    end
-
-    self.state.drag = nil
-    self:UpdateFocused()
+    self.state.gesture = gesture
     self:MarkDirty()
 end
 
--- bars docked under the dragged one move with it, so they're never targets
-local function isDragTarget(barSnapshot, dragged)
-    return barSnapshot ~= dragged
-        and Addon.BarSnapshots:HasRect(barSnapshot)
-        and not Addon.BarSnapshots:IsDockedUnder(barSnapshot, dragged)
+-- every way a gesture ends calls this
+function ShellMixin:OnGestureEnded(gesture)
+    if self.state.gesture == gesture then
+        self.state.gesture = nil
+    end
+
+    self:MarkDirty()
 end
 
--- reads the bars again, as the last refresh may predate a move
-function ShellMixin:GatherDragTargets(bar)
+function ShellMixin:IsDragging()
+    local gesture = self.state.gesture
+
+    return gesture ~= nil and gesture.isDrag == true
+end
+
+-- reads the bars first, as the last refresh may predate a move
+function ShellMixin:StartDrag(bar)
+    if self:IsDragging() then
+        return
+    end
+
     self:ReadBarSnapshots()
 
-    local dragged = self:GetBarSnapshot(bar)
+    local drag = CreateAndInitFromMixin(
+        Addon.DragMixin,
+        self:GetBarSnapshot(bar),
+        self.barSnapshots,
+        self.Overlay.SnapGuides,
+        self
+    )
 
-    wipe(dragTargets)
+    self:StartGesture(drag)
+end
 
-    for _, barSnapshot in ipairs(self.barSnapshots) do
-        if isDragTarget(barSnapshot, dragged) then
-            tinsert(dragTargets, barSnapshot)
+function ShellMixin:StopDrag()
+    if self:IsDragging() then
+        self.state.gesture:Finish()
+    end
+end
+
+-- whether the key was used. a gesture going gets it first. otherwise a nudge
+-- key starts a nudge on the hovered bar. then escape
+function ShellMixin:KeyDown(key)
+    local state = self.state
+    local gesture = state.gesture
+
+    if gesture then
+        if gesture:KeyDown(key) then
+            return true
+        end
+    elseif state.hovered and Addon.NudgeMixin:GetKeyDirection(key) then
+        local nudge = CreateAndInitFromMixin(Addon.NudgeMixin, state.hovered, self)
+
+        self:StartGesture(nudge)
+
+        return nudge:KeyDown(key)
+    end
+
+    if key == 'ESCAPE' then
+        self:CloseTopLayer()
+        return true
+    end
+
+    return false
+end
+
+-- escape's own layering, rather than the game menu's: Blizzard's runs our
+-- code inside its own, and on classic can't close a menu before the dialog.
+-- the menu opened last, else config mode
+function ShellMixin:CloseTopLayer()
+    local topBar
+    local topOrder = 0
+
+    for bar, order in pairs(self.state.selected) do
+        if order > topOrder then
+            topBar = bar
+            topOrder = order
         end
     end
 
-    local width, height = Addon:GetScreenPixelSize()
-
-    Addon.Snap:GetScreenLines(width, height, dragLines.screenXs, dragLines.screenYs)
-
-    if ParentAddon:GetAlignmentGridEnabled() then
-        Addon.Snap:GetGridLines(
-            width,
-            height,
-            ParentAddon:GetAlignmentGridSpacing(),
-            dragGridXs,
-            dragGridYs
-        )
-
-        dragLines.gridXs = dragGridXs
-        dragLines.gridYs = dragGridYs
+    if topBar then
+        topBar:HideMenu()
     else
-        dragLines.gridXs = nil
-        dragLines.gridYs = nil
+        ParentAddon:SetLock(true)
     end
 end
 
-function ShellMixin:GetDragSnap(bar)
-    if not ParentAddon:Sticky() or IsModifiedClick(Addon.DragFrame.SKIP_SNAP_CLICK) then
-        return
+function ShellMixin:KeyUp(key)
+    local gesture = self.state.gesture
+
+    if gesture then
+        gesture:KeyUp(key)
     end
-
-    local left, bottom, width, height = bar:GetPixelRect()
-    if not left then
-        return
-    end
-
-    dragRect.left = left
-    dragRect.bottom = bottom
-    dragRect.width = width
-    dragRect.height = height
-
-    return Addon.Snap:Solve(dragRect, dragTargets, dragLines, Addon.Snap.TOLERANCE_PIXELS, dragSnap)
 end
 
 --------------------------------------------------------------------------------
@@ -556,29 +408,6 @@ end
 --------------------------------------------------------------------------------
 -- Actions
 --------------------------------------------------------------------------------
-
--- fades in, unless it's in or on its way. a layout load mustn't replay it
-function ShellMixin:ShowBackdrop()
-    local backdrop = self.Backdrop
-
-    if backdrop:IsShown() and not self.backdropFadeOut:IsPlaying() then
-        return
-    end
-
-    self.backdropFadeOut:Stop()
-    backdrop:Show()
-    self.backdropFadeIn:Play()
-end
-
--- fades out, then hides
-function ShellMixin:HideBackdrop()
-    if not self.Backdrop:IsShown() or self.backdropFadeOut:IsPlaying() then
-        return
-    end
-
-    self.backdropFadeIn:Stop()
-    self.backdropFadeOut:Play()
-end
 
 -- one redraw next frame, however many changes come in. one change can touch
 -- several bars (docking), so everything's redrawn
@@ -626,8 +455,8 @@ function ShellMixin:Refresh()
     Addon.BarSnapshots:Build(self.barSnapshots)
 
     -- the level and fill don't need rects, so render either way
-    for _, dragFrame in ipairs(self.activeDragFrames) do
-        dragFrame:Render()
+    for _, barSnapshot in ipairs(self.barSnapshots) do
+        self.dragFramesByBar[barSnapshot.bar]:Render(barSnapshot)
     end
 
     self:RetryIfMissingRects(allHaveRects)
@@ -638,7 +467,9 @@ function ShellMixin:ReadBarSnapshots()
     local barSnapshots = self.barSnapshots
     local state = self.state
     local feedback = state.feedback
-    local dragged = state.drag and state.drag.moved and state.drag.bar
+    local focused = self:GetFocusedBar()
+    -- only a drag has moved
+    local dragged = state.gesture and state.gesture.moved and state.gesture.bar
     local allHaveRects = true
 
     for _, barSnapshot in ipairs(barSnapshots) do
@@ -652,8 +483,8 @@ function ShellMixin:ReadBarSnapshots()
         barSnapshot.shown = bar:FrameIsShown()
         barSnapshot.strata = bar:GetDisplayLayer()
         barSnapshot.level = bar:GetDisplayLevel()
-        barSnapshot.focused = state.focused == bar
-        barSnapshot.selected = state.selected[bar] or false
+        barSnapshot.focused = focused == bar
+        barSnapshot.selected = state.selected[bar] ~= nil
         barSnapshot.feedbackText = hasFeedback and feedback.text or nil
         barSnapshot.preview = hasFeedback and feedback.preview
         barSnapshot.dragged = dragged == bar
@@ -700,15 +531,22 @@ end
 local stack = {}
 
 local function compareLevels(a, b)
-    return a:GetBaseFrameLevel() > b:GetBaseFrameLevel()
+    return Addon.Style:GetBaseFrameLevel(a) > Addon.Style:GetBaseFrameLevel(b)
 end
 
-function ShellMixin:GetDragFramesUnderCursor()
+function ShellMixin:IsBarUnderCursor(bar)
+    local dragFrame = self.dragFramesByBar[bar]
+
+    return dragFrame:IsShown() and dragFrame:IsMouseOver()
+end
+
+-- top first
+function ShellMixin:GetBarSnapshotsUnderCursor()
     wipe(stack)
 
-    for _, dragFrame in ipairs(self.activeDragFrames) do
-        if dragFrame.frame:IsShown() and dragFrame.frame:IsMouseOver() then
-            tinsert(stack, dragFrame)
+    for _, barSnapshot in ipairs(self.barSnapshots) do
+        if self:IsBarUnderCursor(barSnapshot.bar) then
+            tinsert(stack, barSnapshot)
         end
     end
 
@@ -717,110 +555,92 @@ function ShellMixin:GetDragFramesUnderCursor()
     return stack
 end
 
-function ShellMixin:CountDragFramesUnderCursor()
-    return #self:GetDragFramesUnderCursor()
+-- for the tooltip, so it doesn't sort
+function ShellMixin:CountBarsUnderCursor()
+    local count = 0
+
+    for _, barSnapshot in ipairs(self.barSnapshots) do
+        if self:IsBarUnderCursor(barSnapshot.bar) then
+            count = count + 1
+        end
+    end
+
+    return count
 end
 
 -- not mid drag, which keeps focus on the dragged bar
 function ShellMixin:CycleBarsUnderCursor(delta)
-    if self.state.drag then
+    if self:IsDragging() then
         return
     end
 
-    local dragFrames = self:GetDragFramesUnderCursor()
-    local count = #dragFrames
+    local barSnapshots = self:GetBarSnapshotsUnderCursor()
+    local count = #barSnapshots
 
     if count < 2 then
         return
     end
 
+    local focused = self:GetFocusedBar()
     local index = 1
 
-    for i, dragFrame in ipairs(dragFrames) do
-        if dragFrame.bar == self.state.focused then
+    for i, barSnapshot in ipairs(barSnapshots) do
+        if barSnapshot.bar == focused then
             index = i
             break
         end
     end
 
     local step = delta < 0 and 1 or -1
-    local nextDragFrame = dragFrames[(index - 1 + step) % count + 1]
+    local nextBar = barSnapshots[(index - 1 + step) % count + 1].bar
 
-    -- StopNudging updates focus
-    self.state.hovered = nextDragFrame.bar
-    self:StopNudging()
+    -- a nudge ends, so focus can follow
+    local gesture = self.state.gesture
 
-    nextDragFrame:ShowTooltip()
-end
-
---------------------------------------------------------------------------------
--- Keyboard
---------------------------------------------------------------------------------
-
--- the keys it doesn't use pass through
-function ShellMixin:OnKeyDown(key)
-    self.keyboardFrame:SetPropagateKeyboardInput(not self.nudgeKeys:KeyDown(key))
-end
-
--- key ups always pass through, or the game could miss one for a key it saw
--- go down (say, walking before hovering a bar) and keep moving
-function ShellMixin:OnKeyUp(key)
-    self.keyboardFrame:SetPropagateKeyboardInput(true)
-    self.nudgeKeys:KeyUp(key)
-end
-
---------------------------------------------------------------------------------
--- Drag frames - one per bar, pooled
---------------------------------------------------------------------------------
-
--- numbered bars first, in order, then the rest by id
-local function compareBarIds(a, b)
-    local aId = a.bar.id
-    local bId = b.bar.id
-    local aNumbered = type(aId) == 'number'
-
-    if aNumbered ~= (type(bId) == 'number') then
-        return aNumbered
+    if gesture then
+        gesture:Finish()
     end
 
-    if aNumbered then
-        return aId < bId
-    end
-
-    return tostring(aId) < tostring(bId)
+    self:SetHovered(nextBar)
+    self.input:ShowTooltip(self.dragFramesByBar[nextBar])
 end
+
+--------------------------------------------------------------------------------
+-- Drag frames - one per bar, pooled, each with a fresh bar snapshot
+--------------------------------------------------------------------------------
 
 function ShellMixin:AcquireDragFrames()
-    local activeDragFrames = self.activeDragFrames
+    local bars = {}
 
     for _, bar in ParentAddon.Frame:GetAll() do
-        local dragFrame = self.dragFramePool:Acquire()
-
-        dragFrame:SetBar(bar)
-        tinsert(activeDragFrames, dragFrame)
+        tinsert(bars, bar)
     end
 
-    -- the later bar draws a seam (see BarSnapshots:Build), so keep it stable
-    table.sort(activeDragFrames, compareBarIds)
+    self.barSnapshots = Addon.BarSnapshots:CreateAll(bars)
 
-    for _, dragFrame in ipairs(activeDragFrames) do
-        local barSnapshot = dragFrame.barSnapshot
+    for _, barSnapshot in ipairs(self.barSnapshots) do
+        local bar = barSnapshot.bar
+        local dragFrame, new = self.dragFramePool:Acquire()
 
-        -- a pooled frame may have been on another bar
-        Addon.BarSnapshots:Reset(barSnapshot, dragFrame.bar)
-        tinsert(self.barSnapshots, barSnapshot)
-        self.barSnapshotsByBar[dragFrame.bar] = barSnapshot
+        if new then
+            dragFrame:SetScript('OnSizeChanged', self.onDragFrameSizeChanged)
+            self.input:BindDragFrame(dragFrame)
+        end
+
+        dragFrame:SetBar(bar)
+        self.barSnapshotsByBar[bar] = barSnapshot
+        self.dragFramesByBar[bar] = dragFrame
     end
 
     self.barsChanged = false
-    self:UpdateShortNames()
 end
 
+-- the snapshots go too, so a hidden config mode holds none
 function ShellMixin:ReleaseDragFrames()
     self.dragFramePool:ReleaseAll()
-    wipe(self.activeDragFrames)
-    wipe(self.barSnapshots)
+    self.barSnapshots = {}
     wipe(self.barSnapshotsByBar)
+    wipe(self.dragFramesByBar)
 end
 
 -- stops first, so a drag ends on the bars it started with
@@ -829,23 +649,6 @@ function ShellMixin:RebuildDragFrames()
     self:ReleaseDragFrames()
     self:AcquireDragFrames()
     self:MarkDirty()
-end
-
--- short names have to differ from every other bar's, so they're worked out
--- together
-function ShellMixin:UpdateShortNames()
-    local activeDragFrames = self.activeDragFrames
-    local names = {}
-
-    for _, dragFrame in ipairs(activeDragFrames) do
-        tinsert(names, dragFrame.name)
-    end
-
-    local shortNames = Addon.ShortNames:Get(names)
-
-    for _, dragFrame in ipairs(activeDragFrames) do
-        dragFrame:SetShortName(shortNames[dragFrame.name])
-    end
 end
 
 -- nothing for a frame that isn't a bar

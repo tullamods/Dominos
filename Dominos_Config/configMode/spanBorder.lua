@@ -1,14 +1,13 @@
 --------------------------------------------------------------------------------
--- Drag Frame Border - a drag frame's outline, left out where docked bars
--- touch it
+-- Span Border - an outline just inside its parent, left out over the spans
+-- it's given, such as where docked bars touch. made with
+-- CreateAndInitFromMixin(SpanBorderMixin, parent)
 --------------------------------------------------------------------------------
 
 local AddonName, Addon = ...
 local ParentAddon = Addon:GetParent()
 
-local DragFrameBorder = {}
-
-DragFrameBorder.__index = DragFrameBorder
+local SpanBorderMixin = {}
 
 -- spans are as barSnapshots.lua makes them. everything's in pixels until a
 -- segment is placed
@@ -44,20 +43,16 @@ local function subtractSpans(first, last, covered, visible)
     return visible
 end
 
-function Addon:CreateDragFrameBorder(parent)
-    local border = {
-        parent = parent,
-        segments = {},
+function SpanBorderMixin:Init(parent)
+    self.parent = parent
+    self.segments = {}
 
-        -- set by Paint. pixel is one screen pixel in ui units
-        pixel = 0,
-        thickness = 0,
-        color = nil,
-        dashed = false,
-        count = 0
-    }
-
-    return setmetatable(border, DragFrameBorder)
+    -- set by Paint. pixel is one screen pixel in ui units
+    self.pixel = 0
+    self.thickness = 0
+    self.color = nil
+    self.dashed = false
+    self.count = 0
 end
 
 --------------------------------------------------------------------------------
@@ -211,7 +206,7 @@ end
 
 -- width and height come from the bar snapshot, never the parent's own rect,
 -- which can lag behind the bar's
-function DragFrameBorder:Paint(width, height, covered, seams, pixels, color, dashed)
+function SpanBorderMixin:Paint(width, height, covered, seams, pixels, color, dashed)
     self.pixel = ParentAddon:PixelsToUI(self.parent, 1)
     self.thickness = pixels
     self.color = color
@@ -230,3 +225,9 @@ function DragFrameBorder:Paint(width, height, covered, seams, pixels, color, das
         self.segments[i]:Hide()
     end
 end
+
+--------------------------------------------------------------------------------
+-- Exports
+--------------------------------------------------------------------------------
+
+Addon.SpanBorderMixin = SpanBorderMixin

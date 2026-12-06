@@ -1,20 +1,192 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<!-- every script before any frame, so the mixins exist when frames load -->
-	<Script file="input.lua"/>
-	<Script file="dragFrame\border.lua"/>
-	<Script file="dragFrame\label.lua"/>
-	<Script file="dragFrame\frame.lua"/>
+	<Script file="style.lua"/>
+	<Script file="spanBorder.lua"/>
+	<Script file="caption.lua"/>
 	<Script file="barSnapshots.lua"/>
 	<Script file="snap.lua"/>
+	<Script file="alignmentGrid.lua"/>
 	<Script file="shortNames.lua"/>
-	<Script file="guides.lua"/>
-	<Script file="help.lua"/>
+	<Script file="dragFrame.lua"/>
+	<Script file="backdrop.lua"/>
+	<Script file="snapGuides.lua"/>
+	<Script file="drag.lua"/>
+	<Script file="nudge.lua"/>
+	<Script file="input.lua"/>
+	<Script file="helpDialog.lua"/>
 	<Script file="shell.lua"/>
+
+	<!-- shown bars' captions sit on a soft backing, so the shadow is enough -->
+	<Font name="DominosConfigModeDragFrameFont" inherits="GameFontNormal" virtual="true"/>
+	<Font name="DominosConfigModeDragFrameHighlightFont" inherits="GameFontHighlight" virtual="true"/>
+
+	<!-- hidden bars' captions have no backing: an outline, not the shadow -->
+	<Font name="DominosConfigModeDragFrameHiddenFont" inherits="GameFontDisable" outline="NORMAL" virtual="true">
+		<Shadow>
+			<Offset x="0" y="0"/>
+		</Shadow>
+	</Font>
+	<Font name="DominosConfigModeDragFrameHiddenHighlightFont" inherits="GameFontHighlight" outline="NORMAL" virtual="true">
+		<Shadow>
+			<Offset x="0" y="0"/>
+		</Shadow>
+	</Font>
+
+	<!-- feedback on a change, and the drag's position. the same on every bar -->
+	<Font name="DominosConfigModeFeedbackFont" inherits="GameFontNormal" virtual="true"/>
+
+	<!-- one per bar, pooled by the shell -->
+	<Button name="DominosConfigModeDragFrameTemplate" virtual="true" hidden="true" mixin="DominosConfigModeDragFrameMixin">
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+		</Scripts>
+	</Button>
 
 	<Frame name="DominosConfigMode" parent="UIParent" setAllPoints="true" frameStrata="BACKGROUND" mixin="DominosConfigModeShellMixin">
 		<Frames>
-			<Frame parentKey="Backdrop" setAllPoints="true" hidden="true"/>
+			<!-- follows active, so it stays up across a layout unload -->
+			<Frame parentKey="Backdrop" setAllPoints="true" hidden="true" mixin="DominosConfigModeBackdropMixin">
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="Shade" setAllPoints="true">
+							<Color r="0" g="0" b="0" a="0.7"/>
+						</Texture>
+					</Layer>
+				</Layers>
+				<Frames>
+					<!-- here, so it fades with the backdrop -->
+					<Frame parentKey="Grid" setAllPoints="true" mixin="DominosConfigModeAlignmentGridMixin">
+						<Scripts>
+							<OnLoad method="OnLoad"/>
+							<OnShow method="OnShow"/>
+							<OnHide method="OnHide"/>
+							<OnEvent method="UpdateLines"/>
+							<OnSizeChanged method="UpdateLines"/>
+						</Scripts>
+					</Frame>
+				</Frames>
+				<Animations>
+					<AnimationGroup parentKey="FadeInAnim">
+						<Alpha fromAlpha="0" toAlpha="1" duration="0.2" smoothing="IN"/>
+					</AnimationGroup>
+					<AnimationGroup parentKey="FadeOutAnim">
+						<Alpha fromAlpha="1" toAlpha="0" duration="0.2" smoothing="OUT"/>
+						<Scripts>
+							<OnFinished>
+								self:GetParent():Hide()
+							</OnFinished>
+						</Scripts>
+					</AnimationGroup>
+				</Animations>
+			</Frame>
+
+			<!-- follows active and a layout being loaded, and shows and hides at
+			     once. it draws nothing itself: everything on it sets its strata -->
 			<Frame parentKey="Overlay" setAllPoints="true" hidden="true">
+				<Frames>
+					<!-- every key while config mode's shown. the shell uses nudge keys and
+					     escape, and the rest pass through -->
+					<Frame parentKey="Keyboard" setAllPoints="true" enableKeyboard="true" mixin="DominosConfigModeInputMixin">
+						<Scripts>
+							<OnLoad method="OnLoad"/>
+							<OnKeyDown method="OnKeyDown"/>
+							<OnKeyUp method="OnKeyUp"/>
+						</Scripts>
+					</Frame>
+
+					<Frame parentKey="SnapGuides" setAllPoints="true" hidden="true" mixin="DominosConfigModeSnapGuidesMixin">
+						<Frames>
+							<Frame parentKey="Target"/>
+							<Frame parentKey="Feedback"/>
+						</Frames>
+						<Scripts>
+							<OnLoad method="OnLoad"/>
+						</Scripts>
+					</Frame>
+
+					<Frame parentKey="HelpDialog" inherits="VerticalLayoutFrame" frameStrata="FULLSCREEN_DIALOG" enableMouse="true" movable="true" clampedToScreen="true" registerForDrag="LeftButton" mixin="DominosConfigModeHelpDialogMixin">
+						<Size x="396" y="120"/>
+						<KeyValues>
+							<KeyValue key="minimumWidth" value="360" type="number"/>
+							<KeyValue key="minimumHeight" value="120" type="number"/>
+							<KeyValue key="topPadding" value="36" type="number"/>
+							<KeyValue key="bottomPadding" value="18" type="number"/>
+							<KeyValue key="leftPadding" value="18" type="number"/>
+							<KeyValue key="rightPadding" value="18" type="number"/>
+							<KeyValue key="spacing" value="10" type="number"/>
+						</KeyValues>
+						<Layers>
+							<Layer level="ARTWORK">
+								<FontString parentKey="Description" inherits="GameFontHighlight" justifyH="LEFT" justifyV="TOP">
+									<Size x="360"/>
+									<KeyValues>
+										<KeyValue key="layoutIndex" value="1" type="number"/>
+										<KeyValue key="expand" value="true" type="boolean"/>
+									</KeyValues>
+								</FontString>
+							</Layer>
+						</Layers>
+						<Frames>
+							<Frame parentKey="Border" inherits="DialogBorderTemplate">
+								<KeyValues>
+									<KeyValue key="ignoreInLayout" value="true" type="boolean"/>
+								</KeyValues>
+							</Frame>
+							<Frame parentKey="Header" inherits="DialogHeaderTemplate">
+								<KeyValues>
+									<KeyValue key="ignoreInLayout" value="true" type="boolean"/>
+								</KeyValues>
+							</Frame>
+							<Button parentKey="CloseButton" inherits="UIPanelCloseButton">
+								<KeyValues>
+									<KeyValue key="ignoreInLayout" value="true" type="boolean"/>
+								</KeyValues>
+								<Anchors>
+									<Anchor point="TOPRIGHT" x="3" y="4"/>
+								</Anchors>
+							</Button>
+							<Frame parentKey="GridRow">
+								<Size x="360" y="32"/>
+								<KeyValues>
+									<KeyValue key="layoutIndex" value="2" type="number"/>
+								</KeyValues>
+								<Frames>
+									<CheckButton parentKey="GridCheck" inherits="UICheckButtonTemplate">
+										<Anchors>
+											<Anchor point="LEFT"/>
+										</Anchors>
+										<Layers>
+											<Layer level="ARTWORK">
+												<FontString parentKey="Label" inherits="GameFontHighlightMedium">
+													<Anchors>
+														<Anchor point="LEFT" relativePoint="RIGHT" x="4" y="0"/>
+													</Anchors>
+												</FontString>
+											</Layer>
+										</Layers>
+									</CheckButton>
+									<Frame parentKey="GridSpacing" inherits="MinimalSliderWithSteppersTemplate">
+										<Size x="170" y="32"/>
+										<Anchors>
+											<Anchor point="RIGHT" x="-36" y="0"/>
+										</Anchors>
+									</Frame>
+								</Frames>
+							</Frame>
+						</Frames>
+						<Scripts>
+							<OnLoad method="OnLoad"/>
+							<OnShow method="OnDialogShow" inherit="append"/>
+							<OnHide method="OnDialogHide"/>
+							<OnDragStart>
+								self:StartMoving()
+							</OnDragStart>
+							<OnDragStop>
+								self:StopMovingOrSizing()
+							</OnDragStop>
+						</Scripts>
+					</Frame>
+				</Frames>
 				<Scripts>
 					<OnShow>
 						self:GetParent():OnOverlayShow()

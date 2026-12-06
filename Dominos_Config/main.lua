@@ -99,6 +99,18 @@ function Addon:GetScreenPixelSize()
     return Round(UIParent:GetWidth() / pixel), Round(UIParent:GetHeight() / pixel)
 end
 
+-- the bar's top left, from the screen's top left, as config mode shows it
+function Addon:GetBarPositionText(bar, undocked)
+    local x, y = bar:GetPixelPosition()
+    local text = ('(%d, %d)'):format(x, y)
+
+    if undocked then
+        return self:GetLocale().Undocked .. ' ' .. text
+    end
+
+    return text
+end
+
 --------------------------------------------------------------------------------
 -- Exports
 --------------------------------------------------------------------------------

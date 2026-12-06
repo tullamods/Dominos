@@ -429,7 +429,6 @@ do
         Mixin(menu, MenuMixin)
         menu:Initialize(owner)
 
-        tinsert(UISpecialFrames, name)
         return menu
     end
 end
@@ -449,6 +448,14 @@ function Manager:Open(owner)
     end
 
     menu:Open()
+end
+
+function Manager:Close(owner)
+    local menu = menus[owner]
+
+    if menu then
+        menu:Hide()
+    end
 end
 
 -- every shown menu is read again on the next frame, so that a change made in

@@ -480,6 +480,13 @@ function Addon:ShowContextMenu(bar)
     end
 end
 
+-- no menu's open until the config addon loads
+function Addon:HideContextMenu(bar)
+    if self.Options then
+        self.Options.ContextMenus:Close(bar)
+    end
+end
+
 -- the action book, beside anchor if given
 function Addon:ShowActionBook(anchor)
     if self:IsConfigAddonEnabled() and self:LoadConfigAddon() then

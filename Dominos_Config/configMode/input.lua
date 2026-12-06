@@ -1,138 +1,208 @@
 --------------------------------------------------------------------------------
--- Input - the nudge keys: which keys nudge a bar, and repeating held ones
+-- Input - the keyboard frame (Keyboard in shell.xml), and the mouse on every
+-- drag frame. each control becomes one shell intent, and the tooltip names
+-- them, so a control and its line sit together here
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
+local ParentAddon = Addon:GetParent()
+local L = Addon:GetLocale()
 
-local NUDGE_PIXELS = 1
-local NUDGE_BIG_PIXELS = 10
-
-local NUDGE_REPEAT_DELAY_SECONDS = 0.35
-local NUDGE_REPEAT_INTERVAL_SECONDS = 0.05
-
--- arrow keys always nudge, as in Edit Mode
-local FIXED_DIRECTIONS = {
-    UP = { 0, 1 },
-    DOWN = { 0, -1 },
-    LEFT = { -1, 0 },
-    RIGHT = { 1, 0 }
+-- drag frame script -> the method that handles it
+local DRAG_FRAME_SCRIPT_METHODS = {
+    OnClick = 'OnDragFrameClick',
+    OnEnter = 'OnDragFrameEnter',
+    OnLeave = 'OnDragFrameLeave',
+    OnMouseDown = 'OnDragFrameMouseDown',
+    OnMouseUp = 'OnDragFrameMouseUp',
+    OnMouseWheel = 'OnDragFrameMouseWheel'
 }
 
--- and so do the movement bindings (often WASD), since they're handier
-local BOUND_DIRECTIONS = {
-    { 'MOVEFORWARD', 0, 1 },
-    { 'MOVEBACKWARD', 0, -1 },
-    { 'STRAFELEFT', -1, 0 },
-    { 'TURNLEFT', -1, 0 },
-    { 'STRAFERIGHT', 1, 0 },
-    { 'TURNRIGHT', 1, 0 }
-}
+local InputMixin = {}
 
-local function isKeyBoundTo(key, ...)
-    for i = 1, select('#', ...) do
-        if key == select(i, ...) then
-            return true
+-- the modified click held while dragging to drop without snapping (alt,
+-- unless it's been rebound)
+InputMixin.SKIP_SNAP_CLICK = 'DOMINOS_IGNORE_STICKY_FRAMES'
+
+--------------------------------------------------------------------------------
+-- Lifecycle
+--------------------------------------------------------------------------------
+
+-- at the raised drag frame's level, so it gets keys as early as that would. a
+-- Frame, not a Button, so it doesn't take the mouse. keyboard's on while it's
+-- shown, so escape works with no bar focused
+function InputMixin:OnLoad()
+    self:SetFrameStrata(Addon.Style.STRATA)
+    self:SetFrameLevel(Addon.Style.RAISED_LEVEL)
+    self:SetPropagateKeyboardInput(true)
+end
+
+function InputMixin:Init(shell)
+    self.shell = shell
+
+    -- made once, and shared by every drag frame
+    self.dragFrameScripts = {}
+
+    for script, method in pairs(DRAG_FRAME_SCRIPT_METHODS) do
+        self.dragFrameScripts[script] = function(dragFrame, ...)
+            self[method](self, dragFrame, ...)
         end
     end
 
-    return false
+    self.updateDragFrameTooltip = function(dragFrame)
+        self:UpdateTooltip(dragFrame)
+    end
 end
 
--- the direction a key nudges in, or nothing for other keys
-local function getNudgeDirection(key)
-    local fixed = FIXED_DIRECTIONS[key]
-    if fixed then
-        return fixed[1], fixed[2]
+-- once per drag frame, as the pool makes it
+function InputMixin:BindDragFrame(dragFrame)
+    dragFrame:RegisterForClicks('AnyUp')
+
+    for script, handler in pairs(self.dragFrameScripts) do
+        dragFrame:SetScript(script, handler)
     end
 
-    for _, binding in ipairs(BOUND_DIRECTIONS) do
-        if isKeyBoundTo(key, GetBindingKey(binding[1])) then
-            return binding[2], binding[3]
+    -- GameTooltip calls this on its owner
+    dragFrame.UpdateTooltip = self.updateDragFrameTooltip
+end
+
+--------------------------------------------------------------------------------
+-- Keyboard
+--------------------------------------------------------------------------------
+
+-- the keys the shell doesn't use pass through
+function InputMixin:OnKeyDown(key)
+    self:SetPropagateKeyboardInput(not self.shell:KeyDown(key))
+end
+
+-- key ups always pass through, or the game could miss one for a key it saw
+-- go down (say, walking before hovering a bar) and keep moving
+function InputMixin:OnKeyUp(key)
+    self:SetPropagateKeyboardInput(true)
+    self.shell:KeyUp(key)
+end
+
+function InputMixin:IsSkipSnapHeld()
+    return IsModifiedClick(self.SKIP_SNAP_CLICK)
+end
+
+--------------------------------------------------------------------------------
+-- Mouse
+--------------------------------------------------------------------------------
+
+-- left button with any modifier but the skip snap one
+function InputMixin:IsMenuClick()
+    return IsModifierKeyDown() and not self:IsSkipSnapHeld()
+end
+
+function InputMixin:OnDragFrameClick(dragFrame, button)
+    local shell = self.shell
+    local bar = dragFrame.bar
+
+    if button == 'RightButton' then
+        if IsModifierKeyDown() then
+            shell:ToggleBarShown(bar)
+        else
+            shell:OpenBarMenu(bar)
         end
+    elseif button == 'LeftButton' then
+        if self:IsMenuClick() then
+            shell:OpenBarMenu(bar)
+        end
+    elseif button == 'MiddleButton' then
+        shell:ToggleBarShown(bar)
     end
 end
 
-local NudgeKeys = {}
-
-NudgeKeys.__index = NudgeKeys
-
--- onNudge(dx, dy): a step, in screen pixels
-function Addon:CreateNudgeKeys(onNudge)
-    local keys = setmetatable({
-        onNudge = onNudge,
-        repeatKey = nil,
-        repeatDX = 0,
-        repeatDY = 0,
-        repeatTimer = nil,
-        repeatTicker = nil
-    }, NudgeKeys)
-
-    -- made once, so holding keys doesn't allocate closures
-    keys.onRepeatDelay = function()
-        keys.repeatTicker = C_Timer.NewTicker(NUDGE_REPEAT_INTERVAL_SECONDS, keys.onRepeat)
-    end
-
-    keys.onRepeat = function()
-        keys:Step(keys.repeatDX, keys.repeatDY)
-    end
-
-    return keys
+function InputMixin:OnDragFrameEnter(dragFrame)
+    self.shell:SetHovered(dragFrame.bar)
+    self:ShowTooltip(dragFrame)
 end
 
--- one step. shift is read each time, so it can change mid hold
-function NudgeKeys:Step(dx, dy)
-    local pixels = NUDGE_PIXELS
+function InputMixin:OnDragFrameLeave(dragFrame)
+    if GameTooltip:GetOwner() == dragFrame then
+        GameTooltip:Hide()
+    end
 
+    self.shell:ClearHovered(dragFrame.bar)
+end
+
+function InputMixin:OnDragFrameMouseDown(dragFrame, button)
+    if button == 'LeftButton' and not self:IsMenuClick() then
+        self.shell:StartDrag(dragFrame.bar)
+    end
+end
+
+-- only the button that starts a drag ends it
+function InputMixin:OnDragFrameMouseUp(_, button)
+    if button == 'LeftButton' then
+        self.shell:StopDrag()
+    end
+end
+
+-- shift cycles through the bars under the cursor, so a covered one can be
+-- reached. not any modifier: alt skips snapping
+function InputMixin:OnDragFrameMouseWheel(dragFrame, delta)
     if IsShiftKeyDown() then
-        pixels = NUDGE_BIG_PIXELS
-    end
-
-    self.onNudge(dx * pixels, dy * pixels)
-end
-
--- whether the key is one this handles. a key already held is repeating on our
--- timer. if the client repeats key downs too, they don't double up
-function NudgeKeys:KeyDown(key)
-    local dx, dy = getNudgeDirection(key)
-    if not dx then
-        return false
-    end
-
-    if key ~= self.repeatKey then
-        self:Step(dx, dy)
-        self:StartRepeat(key, dx, dy)
-    end
-
-    return true
-end
-
-function NudgeKeys:KeyUp(key)
-    if key == self.repeatKey then
-        self:Stop()
+        self.shell:CycleBarsUnderCursor(delta)
+    else
+        self.shell:StepBarOpacity(dragFrame.bar, delta)
     end
 end
 
-function NudgeKeys:StartRepeat(key, dx, dy)
-    self:Stop()
+--------------------------------------------------------------------------------
+-- Tooltip - the bar, then the controls above
+--------------------------------------------------------------------------------
 
-    self.repeatKey = key
-    self.repeatDX = dx
-    self.repeatDY = dy
-    self.repeatTimer = C_Timer.NewTimer(NUDGE_REPEAT_DELAY_SECONDS, self.onRepeatDelay)
+function InputMixin:ShowTooltip(dragFrame)
+    GameTooltip:SetOwner(dragFrame, 'ANCHOR_LEFT')
+    self:UpdateTooltip(dragFrame)
 end
 
--- ends any repeat. also for when the keyboard goes away, since no key up
--- arrives after that
-function NudgeKeys:Stop()
-    if self.repeatTimer then
-        self.repeatTimer:Cancel()
-        self.repeatTimer = nil
+function InputMixin:UpdateTooltip(dragFrame)
+    local tooltip = GameTooltip
+    local bar = dragFrame.bar
+
+    GameTooltip_SetTitle(tooltip, ('%s %s(%s)%s'):format(bar:GetDisplayName(), NORMAL_FONT_COLOR_CODE, bar.id, FONT_COLOR_CODE_CLOSE))
+
+    local description = bar:GetDescription()
+    if description then
+        GameTooltip_AddNormalLine(tooltip, description)
     end
 
-    if self.repeatTicker then
-        self.repeatTicker:Cancel()
-        self.repeatTicker = nil
+    GameTooltip_AddBlankLinesToTooltip(tooltip, 1)
+
+    GameTooltip_AddInstructionLine(tooltip, L.ShowConfig)
+
+    if bar:FrameIsShown() then
+        GameTooltip_AddInstructionLine(tooltip, L.HideBar)
+    else
+        GameTooltip_AddInstructionLine(tooltip, L.ShowBar)
     end
 
-    self.repeatKey = nil
+    GameTooltip_AddInstructionLine(tooltip, L.SetAlpha:format(Round(bar:GetFrameAlpha() * 100)))
+
+    GameTooltip_AddInstructionLine(tooltip, L.KeyboardMovementTip)
+
+    if self.shell:CountBarsUnderCursor() > 1 then
+        GameTooltip_AddInstructionLine(tooltip, L.CycleBarsTip)
+    end
+
+    -- NONE when it's unbound
+    local skipModifier = GetModifiedClick(self.SKIP_SNAP_CLICK)
+
+    if ParentAddon:Sticky() and skipModifier ~= 'NONE' then
+        GameTooltip_AddInstructionLine(tooltip, L.SkipSnapTip:format(_G[skipModifier .. '_KEY'] or skipModifier))
+    end
+
+    tooltip:Show()
 end
+
+--------------------------------------------------------------------------------
+-- Exports
+--------------------------------------------------------------------------------
+
+Addon.InputMixin = InputMixin
+
+-- for shell.xml: only newer clients' xml can name a mixin on the addon table
+DominosConfigModeInputMixin = InputMixin

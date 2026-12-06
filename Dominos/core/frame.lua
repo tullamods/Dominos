@@ -1411,6 +1411,10 @@ function Frame:ShowMenu()
     Addon:ShowContextMenu(self)
 end
 
+function Frame:HideMenu()
+    Addon:HideContextMenu(self)
+end
+
 --------------------------------------------------------------------------------
 -- Registry
 --------------------------------------------------------------------------------

@@ -1,7 +1,6 @@
 --------------------------------------------------------------------------------
--- Snap - the alignment grid's lines, and where a moving bar snaps to. the
--- grid's drawn from the same lines, so what's drawn is what snaps. everything
--- is in screen pixels, from the screen's bottom left
+-- Snap - where a moving bar snaps to: another bar, or a line from
+-- AlignmentGrid. everything is in screen pixels, from the screen's bottom left
 --
 -- rects are tables with left, bottom, width and height
 --------------------------------------------------------------------------------
@@ -48,49 +47,6 @@ local function getPoint(rect, point)
     local offset = POINT_OFFSETS[point]
 
     return rect.left + rect.width * offset[1], rect.bottom + rect.height * offset[2]
-end
-
---------------------------------------------------------------------------------
--- Lines
---------------------------------------------------------------------------------
-
--- the grid's line positions, spacing apart and out from the center, filled
--- into xs (vertical lines) and ys (horizontal ones). the center line comes
--- first in each. on an odd size the center is the pixel left of (or below) the
--- middle, so every line is on a whole pixel
-function Snap:GetGridLines(width, height, spacing, xs, ys)
-    wipe(xs)
-    wipe(ys)
-
-    local cx = math.floor(width / 2)
-    local cy = math.floor(height / 2)
-
-    tinsert(xs, cx)
-    tinsert(ys, cy)
-
-    for x = spacing, cx, spacing do
-        tinsert(xs, cx + x)
-        tinsert(xs, cx - x)
-    end
-
-    for y = spacing, cy, spacing do
-        tinsert(ys, cy + y)
-        tinsert(ys, cy - y)
-    end
-end
-
--- the screen's edges and center, filled into xs and ys
-function Snap:GetScreenLines(width, height, xs, ys)
-    wipe(xs)
-    wipe(ys)
-
-    tinsert(xs, math.floor(width / 2))
-    tinsert(xs, 0)
-    tinsert(xs, Round(width))
-
-    tinsert(ys, math.floor(height / 2))
-    tinsert(ys, 0)
-    tinsert(ys, Round(height))
 end
 
 --------------------------------------------------------------------------------
@@ -297,8 +253,9 @@ end
 
 -- where a moving rect would snap, without moving anything, so the same answer
 -- can be drawn while dragging and applied on drop. the rules are in README.md.
--- bars: other bars' rects, each with its bar. lines: screenXs and screenYs
--- (GetScreenLines), and gridXs and gridYs (GetGridLines) while the grid's shown
+-- bars: other bars' rects, each with its bar. screenLines: the screen's
+-- lines, gridLines: the grid's while it's shown, else nil (both { xs, ys }, from
+-- AlignmentGrid)
 --
 -- fills result and returns it, or returns nothing when nothing's in reach:
 -- left, bottom: where the moving rect would go, in whole pixels
@@ -307,7 +264,7 @@ end
 -- x, y: guides to draw, a vertical line at x and a horizontal one at y
 -- xFrom, xTo, yFrom, yTo: where a guide against a bar runs. none for a screen
 -- or grid line, which runs the whole screen
-function Snap:Solve(moving, bars, lines, tolerance, result)
+function Snap:Solve(moving, bars, screenLines, gridLines, tolerance, result)
     wipe(result)
 
     local dockBar, point, relPoint = findDock(moving, bars, tolerance)
@@ -330,8 +287,8 @@ function Snap:Solve(moving, bars, lines, tolerance, result)
         return result
     end
 
-    local dx, lineX, xBar = solveAxis(moving, bars, lines.screenXs, lines.gridXs, true, tolerance)
-    local dy, lineY, yBar = solveAxis(moving, bars, lines.screenYs, lines.gridYs, false, tolerance)
+    local dx, lineX, xBar = solveAxis(moving, bars, screenLines.xs, gridLines and gridLines.xs, true, tolerance)
+    local dy, lineY, yBar = solveAxis(moving, bars, screenLines.ys, gridLines and gridLines.ys, false, tolerance)
 
     if not (dx or dy) then
         return

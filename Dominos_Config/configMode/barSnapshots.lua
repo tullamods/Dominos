@@ -1,6 +1,8 @@
 --------------------------------------------------------------------------------
--- Bar Snapshots - plain tables holding each bar as the last refresh read it,
--- and Build, which works out docked groups and where their outlines merge
+-- Bar Snapshots - a plain table per bar, holding it as the last refresh read
+-- it, so everything drawn or snapped agrees on where bars are. the shell
+-- reads each bar's own fields. this works out what depends on the others:
+-- docked groups, where outlines merge (Build), and what a drag can snap to
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -40,9 +42,15 @@ local function insertSpan(list, first, last)
     list[index + 1] = last
 end
 
+-- a bar just made or shown can have no rect for a frame or two. once it's
+-- had one, it keeps it (see the shell's readBarSnapshot)
+local function hasRect(barSnapshot)
+    return barSnapshot.width > 0 and barSnapshot.height > 0
+end
+
 -- nothing for one that hasn't had a rect yet
 local function getSides(barSnapshot)
-    if BarSnapshots:HasRect(barSnapshot) then
+    if hasRect(barSnapshot) then
         local left = barSnapshot.left
         local bottom = barSnapshot.bottom
 
@@ -86,11 +94,15 @@ end
 --------------------------------------------------------------------------------
 
 -- the fields are described in README.md
-function BarSnapshots:Create()
+local function createBarSnapshot(bar, name)
     return {
+        bar = bar,
+        name = name,
+        -- set by CreateAll, as it has to differ from every other bar's
+        shortName = nil,
+
         -- read from the bar. the rect's in pixels, from the screen's bottom
         -- left, so bars at different scales line up
-        bar = nil,
         left = 0,
         bottom = 0,
         width = 0,
@@ -116,23 +128,52 @@ function BarSnapshots:Create()
     }
 end
 
--- a reused snapshot's rect is another bar's
-function BarSnapshots:Reset(barSnapshot, bar)
-    barSnapshot.bar = bar
-    barSnapshot.left = 0
-    barSnapshot.bottom = 0
-    barSnapshot.width = 0
-    barSnapshot.height = 0
+-- numbered bars first, in order, then the rest by id
+local function compareBarIds(a, b)
+    local aId = a.bar.id
+    local bId = b.bar.id
+    local aNumbered = type(aId) == 'number'
+
+    if aNumbered ~= (type(bId) == 'number') then
+        return aNumbered
+    end
+
+    if aNumbered then
+        return aId < bId
+    end
+
+    return tostring(aId) < tostring(bId)
 end
 
--- a bar just made or shown can have no rect for a frame or two. once it's
--- had one, it keeps it
-function BarSnapshots:HasRect(barSnapshot)
-    return barSnapshot.width > 0 and barSnapshot.height > 0
+-- every bar's, named, by bar id: the stable order Build needs. short names
+-- have to differ from every other bar's, so they're worked out together. the
+-- only way to make them, made fresh each time config mode shows and when the
+-- bar list changes, never reused
+function BarSnapshots:CreateAll(bars)
+    local barSnapshots = {}
+    local names = {}
+
+    for _, bar in ipairs(bars) do
+        tinsert(barSnapshots, createBarSnapshot(bar, bar:GetDisplayName()))
+    end
+
+    table.sort(barSnapshots, compareBarIds)
+
+    for _, barSnapshot in ipairs(barSnapshots) do
+        tinsert(names, barSnapshot.name)
+    end
+
+    local shortNames = Addon.ShortNames:Get(names)
+
+    for _, barSnapshot in ipairs(barSnapshots) do
+        barSnapshot.shortName = shortNames[barSnapshot.name]
+    end
+
+    return barSnapshots
 end
 
 -- whether other is its host, its host's host...
-function BarSnapshots:IsDockedUnder(barSnapshot, other)
+local function isDockedUnder(barSnapshot, other)
     local host = barSnapshot.host
 
     while host do
@@ -144,6 +185,20 @@ function BarSnapshots:IsDockedUnder(barSnapshot, other)
     end
 
     return false
+end
+
+-- the bar snapshots a drag of dragged can snap to: ones with a rect, other
+-- than dragged and the ones docked under it, which move with it
+function BarSnapshots:GetDragTargets(barSnapshots, dragged)
+    local targets = {}
+
+    for _, barSnapshot in ipairs(barSnapshots) do
+        if barSnapshot ~= dragged and hasRect(barSnapshot) and not isDockedUnder(barSnapshot, dragged) then
+            tinsert(targets, barSnapshot)
+        end
+    end
+
+    return targets
 end
 
 --------------------------------------------------------------------------------
@@ -179,7 +234,7 @@ local function outlinesMerge(barSnapshot, other)
         and findMergeRoot(barSnapshot) == findMergeRoot(other)
 end
 
--- expects a stable order, since the later of two bars draws their seam
+-- expects CreateAll's order, since the later of two bars draws their seam
 function BarSnapshots:Build(barSnapshots)
     local focused
 
@@ -203,7 +258,7 @@ function BarSnapshots:Build(barSnapshots)
             host.grouped = true
         end
 
-        barSnapshot.highlighted = focused ~= nil and (barSnapshot == focused or self:IsDockedUnder(barSnapshot, focused))
+        barSnapshot.highlighted = focused ~= nil and (barSnapshot == focused or isDockedUnder(barSnapshot, focused))
     end
 
     for i, barSnapshot in ipairs(barSnapshots) do
