@@ -93,14 +93,16 @@ function Experience:AddCompletedQuestLines(tooltip, formatNumber, remaining)
 	return waitingForData
 end
 
-function Experience:AddRestLines(tooltip, formatNumber, rested)
+function Experience:AddRestLines(tooltip, formatNumber, rested, max)
 	local resting = IsResting()
 	if not (rested > 0 or resting) then
 		return
 	end
 
+	local text = Addon.TextTemplates.detail:format(formatNumber(rested), self:FormatPercent(rested, max))
+
 	GameTooltip_AddBlankLineToTooltip(tooltip)
-	GameTooltip_AddColoredDoubleLine(tooltip, resting and L.XPResting or L.XPRested, formatNumber(rested), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
+	GameTooltip_AddColoredDoubleLine(tooltip, resting and L.XPResting or L.XPRested, text, NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
 end
 
 function Experience:SetupTooltip(tooltip, refreshTooltip, formatNumber)
@@ -123,7 +125,7 @@ function Experience:SetupTooltip(tooltip, refreshTooltip, formatNumber)
 
 	local waitingForData = CAN_ESTIMATE_QUEST_XP and self:AddCompletedQuestLines(tooltip, formatNumber, remaining)
 
-	self:AddRestLines(tooltip, formatNumber, rested)
+	self:AddRestLines(tooltip, formatNumber, rested, max)
 
 	addBankedXP(tooltip)
 
