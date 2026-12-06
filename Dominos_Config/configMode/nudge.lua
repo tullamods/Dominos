@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Nudge - moving the focused bar with keys, a step at a time. it holds the
--- keys a moment after the last step, since nudging moves the bar out from
--- under the cursor
+-- Nudge - Moving a bar with the keyboard
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

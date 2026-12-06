@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Alignment Grid - every line config mode snaps to besides bars, and the
--- grid drawn from them (Grid in shell.xml, on the backdrop), so what's drawn
--- is what snaps. lines are in whole screen pixels, from the bottom left
+-- Alignment Grid - Lines to snap bars to, drawn as a grid
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -11,7 +9,7 @@ local ParentAddon = Addon:GetParent()
 local LINE_PIXELS = 1
 
 --------------------------------------------------------------------------------
--- Lines - pure
+-- API
 --------------------------------------------------------------------------------
 
 local AlignmentGrid = {}

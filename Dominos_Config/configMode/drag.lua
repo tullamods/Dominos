@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Drag - moving a bar with the mouse, from mouse down until it ends: mouse
--- up, config mode hiding, combat, or the bar list changing. each way drops the
--- bar where it would snap to
+-- Drag - Moving a bar with the mouse
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -49,7 +47,7 @@ end
 -- from the shell's clock
 function DragMixin:Update()
     local x, y = GetCursorPosition()
-    local skipSnap = Addon.InputMixin:IsSkipSnapHeld()
+    local skipSnap = Addon.InputHandlerMixin:IsSkipSnapHeld()
 
     if x == self.cursorX and y == self.cursorY and skipSnap == self.skipSnap then
         return
@@ -128,7 +126,7 @@ end
 
 -- where the bar would snap to, or nothing to drop it where it is
 function DragMixin:GetSnap()
-    if not ParentAddon:Sticky() or Addon.InputMixin:IsSkipSnapHeld() then
+    if not ParentAddon:Sticky() or Addon.InputHandlerMixin:IsSkipSnapHeld() then
         return
     end
 

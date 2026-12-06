@@ -1,8 +1,5 @@
 --------------------------------------------------------------------------------
--- Caption - one line of text centered on a frame, always fitting its width:
--- the short form when the full one doesn't fit, truncated past that. on a
--- soft backing or not, so it reads over icons. made with
--- CreateAndInitFromMixin(CaptionMixin, parent)
+-- Caption - The name or feedback text on a bar
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

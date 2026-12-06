@@ -1,8 +1,5 @@
 --------------------------------------------------------------------------------
--- Bar Snapshots - a plain table per bar, holding it as the last refresh read
--- it, so everything drawn or snapped agrees on where bars are. the shell
--- reads each bar's own fields. this works out what depends on the others:
--- docked groups, where outlines merge (Build), and what a drag can snap to
+-- Bar Snapshots - Each bar as the last refresh read it
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

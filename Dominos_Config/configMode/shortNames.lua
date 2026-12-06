@@ -1,6 +1,5 @@
 --------------------------------------------------------------------------------
--- Short Names - short forms for bar names too wide for their bar, that
--- differ from every other bar's
+-- Short Names - Unique abbreviated bar names that fit in a caption
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Input - the keyboard frame (Keyboard in shell.xml), and the mouse on every
--- drag frame. each control becomes one shell intent, and the tooltip names
--- them, so a control and its line sit together here
+-- Input Handler - Turns keys and the mouse into shell intents
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -18,11 +16,11 @@ local DRAG_FRAME_SCRIPT_METHODS = {
     OnMouseWheel = 'OnDragFrameMouseWheel'
 }
 
-local InputMixin = {}
+local InputHandlerMixin = {}
 
 -- the modified click held while dragging to drop without snapping (alt,
 -- unless it's been rebound)
-InputMixin.SKIP_SNAP_CLICK = 'DOMINOS_IGNORE_STICKY_FRAMES'
+InputHandlerMixin.SKIP_SNAP_CLICK = 'DOMINOS_IGNORE_STICKY_FRAMES'
 
 --------------------------------------------------------------------------------
 -- Lifecycle
@@ -31,13 +29,13 @@ InputMixin.SKIP_SNAP_CLICK = 'DOMINOS_IGNORE_STICKY_FRAMES'
 -- at the raised drag frame's level, so it gets keys as early as that would. a
 -- Frame, not a Button, so it doesn't take the mouse. keyboard's on while it's
 -- shown, so escape works with no bar focused
-function InputMixin:OnLoad()
+function InputHandlerMixin:OnLoad()
     self:SetFrameStrata(Addon.Style.STRATA)
     self:SetFrameLevel(Addon.Style.RAISED_LEVEL)
     self:SetPropagateKeyboardInput(true)
 end
 
-function InputMixin:Init(shell)
+function InputHandlerMixin:Init(shell)
     self.shell = shell
 
     -- made once, and shared by every drag frame
@@ -49,20 +47,22 @@ function InputMixin:Init(shell)
         end
     end
 
+    -- GameTooltip calls this on its owner every so often, which keeps the
+    -- tooltip current as opacity or shown changes, and as the cursor moves
+    -- over or off bars underneath
     self.updateDragFrameTooltip = function(dragFrame)
         self:UpdateTooltip(dragFrame)
     end
 end
 
 -- once per drag frame, as the pool makes it
-function InputMixin:BindDragFrame(dragFrame)
+function InputHandlerMixin:BindDragFrame(dragFrame)
     dragFrame:RegisterForClicks('AnyUp')
 
     for script, handler in pairs(self.dragFrameScripts) do
         dragFrame:SetScript(script, handler)
     end
 
-    -- GameTooltip calls this on its owner
     dragFrame.UpdateTooltip = self.updateDragFrameTooltip
 end
 
@@ -71,18 +71,18 @@ end
 --------------------------------------------------------------------------------
 
 -- the keys the shell doesn't use pass through
-function InputMixin:OnKeyDown(key)
+function InputHandlerMixin:OnKeyDown(key)
     self:SetPropagateKeyboardInput(not self.shell:KeyDown(key))
 end
 
 -- key ups always pass through, or the game could miss one for a key it saw
 -- go down (say, walking before hovering a bar) and keep moving
-function InputMixin:OnKeyUp(key)
+function InputHandlerMixin:OnKeyUp(key)
     self:SetPropagateKeyboardInput(true)
     self.shell:KeyUp(key)
 end
 
-function InputMixin:IsSkipSnapHeld()
+function InputHandlerMixin:IsSkipSnapHeld()
     return IsModifiedClick(self.SKIP_SNAP_CLICK)
 end
 
@@ -91,11 +91,11 @@ end
 --------------------------------------------------------------------------------
 
 -- left button with any modifier but the skip snap one
-function InputMixin:IsMenuClick()
+function InputHandlerMixin:IsMenuClick()
     return IsModifierKeyDown() and not self:IsSkipSnapHeld()
 end
 
-function InputMixin:OnDragFrameClick(dragFrame, button)
+function InputHandlerMixin:OnDragFrameClick(dragFrame, button)
     local shell = self.shell
     local bar = dragFrame.bar
 
@@ -114,27 +114,31 @@ function InputMixin:OnDragFrameClick(dragFrame, button)
     end
 end
 
-function InputMixin:OnDragFrameEnter(dragFrame)
+-- cycling raises the next bar's drag frame under the cursor, so this follows
+-- it too
+function InputHandlerMixin:OnDragFrameEnter(dragFrame)
     self.shell:SetHovered(dragFrame.bar)
-    self:ShowTooltip(dragFrame)
+
+    GameTooltip:SetOwner(dragFrame, 'ANCHOR_LEFT')
+    self:UpdateTooltip(dragFrame)
 end
 
-function InputMixin:OnDragFrameLeave(dragFrame)
-    if GameTooltip:GetOwner() == dragFrame then
+function InputHandlerMixin:OnDragFrameLeave(dragFrame)
+    if GameTooltip:IsOwned(dragFrame) then
         GameTooltip:Hide()
     end
 
     self.shell:ClearHovered(dragFrame.bar)
 end
 
-function InputMixin:OnDragFrameMouseDown(dragFrame, button)
+function InputHandlerMixin:OnDragFrameMouseDown(dragFrame, button)
     if button == 'LeftButton' and not self:IsMenuClick() then
         self.shell:StartDrag(dragFrame.bar)
     end
 end
 
 -- only the button that starts a drag ends it
-function InputMixin:OnDragFrameMouseUp(_, button)
+function InputHandlerMixin:OnDragFrameMouseUp(_, button)
     if button == 'LeftButton' then
         self.shell:StopDrag()
     end
@@ -142,7 +146,7 @@ end
 
 -- shift cycles through the bars under the cursor, so a covered one can be
 -- reached. not any modifier: alt skips snapping
-function InputMixin:OnDragFrameMouseWheel(dragFrame, delta)
+function InputHandlerMixin:OnDragFrameMouseWheel(dragFrame, delta)
     if IsShiftKeyDown() then
         self.shell:CycleBarsUnderCursor(delta)
     else
@@ -151,19 +155,18 @@ function InputMixin:OnDragFrameMouseWheel(dragFrame, delta)
 end
 
 --------------------------------------------------------------------------------
--- Tooltip - the bar, then the controls above
+-- Tooltip - the bar, then a line per control above ("Right click to
+-- configure"), the main control only. worded like Dominos' other strings, and
+-- no <> around each: there are too many lines. the alternatives are in the
+-- dialog's title tooltip
 --------------------------------------------------------------------------------
 
-function InputMixin:ShowTooltip(dragFrame)
-    GameTooltip:SetOwner(dragFrame, 'ANCHOR_LEFT')
-    self:UpdateTooltip(dragFrame)
-end
-
-function InputMixin:UpdateTooltip(dragFrame)
+function InputHandlerMixin:UpdateTooltip(dragFrame)
     local tooltip = GameTooltip
     local bar = dragFrame.bar
+    local id = NORMAL_FONT_COLOR:WrapTextInColorCode(('(%s)'):format(bar.id))
 
-    GameTooltip_SetTitle(tooltip, ('%s %s(%s)%s'):format(bar:GetDisplayName(), NORMAL_FONT_COLOR_CODE, bar.id, FONT_COLOR_CODE_CLOSE))
+    GameTooltip_SetTitle(tooltip, ('%s %s'):format(bar:GetDisplayName(), id))
 
     local description = bar:GetDescription()
     if description then
@@ -192,7 +195,7 @@ function InputMixin:UpdateTooltip(dragFrame)
     local skipModifier = GetModifiedClick(self.SKIP_SNAP_CLICK)
 
     if ParentAddon:Sticky() and skipModifier ~= 'NONE' then
-        GameTooltip_AddInstructionLine(tooltip, L.SkipSnapTip:format(_G[skipModifier .. '_KEY'] or skipModifier))
+        GameTooltip_AddInstructionLine(tooltip, L.SkipSnapTip:format(_G[skipModifier .. '_KEY_TEXT'] or skipModifier))
     end
 
     tooltip:Show()
@@ -202,7 +205,7 @@ end
 -- Exports
 --------------------------------------------------------------------------------
 
-Addon.InputMixin = InputMixin
+Addon.InputHandlerMixin = InputHandlerMixin
 
 -- for shell.xml: only newer clients' xml can name a mixin on the addon table
-DominosConfigModeInputMixin = InputMixin
+DominosConfigModeInputHandlerMixin = InputHandlerMixin

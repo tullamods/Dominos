@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Shell - config mode's root frame (DominosConfigMode in shell.xml): the
--- darkened backdrop, a drag frame over each bar, and the state they're drawn
--- from. how it fits together is in README.md
+-- Shell - Config mode's root frame
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
@@ -64,9 +62,8 @@ function ShellMixin:OnLoad()
     -- counts menus opened, to order selected
     self.menuOpenCount = 0
 
-    -- Input, on the keyboard frame
-    self.input = self.Overlay.Keyboard
-    self.input:Init(self)
+    self.inputHandler = self.Overlay.InputHandler
+    self.inputHandler:Init(self)
 
     self.dragFramePool = CreateUnsecuredFramePool(
         'Button',
@@ -602,7 +599,6 @@ function ShellMixin:CycleBarsUnderCursor(delta)
     end
 
     self:SetHovered(nextBar)
-    self.input:ShowTooltip(self.dragFramesByBar[nextBar])
 end
 
 --------------------------------------------------------------------------------
@@ -624,7 +620,7 @@ function ShellMixin:AcquireDragFrames()
 
         if new then
             dragFrame:SetScript('OnSizeChanged', self.onDragFrameSizeChanged)
-            self.input:BindDragFrame(dragFrame)
+            self.inputHandler:BindDragFrame(dragFrame)
         end
 
         dragFrame:SetBar(bar)

@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Drag Frame - the button over each bar in config mode
--- (DominosConfigModeDragFrameTemplate in shell.xml). it draws the bar snapshot
--- it's handed. Input handles its mouse
+-- Drag Frame - The button drawn over each bar
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

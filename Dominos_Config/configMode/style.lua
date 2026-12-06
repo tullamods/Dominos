@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Style - config mode's draw order, all in one place: hidden bars below shown
--- ones, each by its bar's strata and level, then the raised bar, then the
--- snap guides
+-- Style - Config mode's draw order
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

@@ -2,8 +2,8 @@
 
 What's drawn over the bars while they're unlocked: an outline and name over
 each bar, a darkened screen with an optional alignment grid, snap guides while
-dragging, and a help dialog. Bars are moved by dragging or nudging, and
-hidden, shown, faded or opened in their menu from here.
+dragging, and a dialog with its settings. Bars are moved by dragging or
+nudging, and hidden, shown, faded or opened in their menu from here.
 
 Dominos_Config loads on demand. The first `SetLock(false)` loads it, and
 `shell.xml`'s frames load with it, so a player who never unlocks pays nothing.
@@ -34,10 +34,11 @@ is named for the one object it defines.
 - `backdrop.lua`: `BackdropMixin`, which darkens the screen and fades.
 - `snapGuides.lua`: `SnapGuidesMixin`, what a drag shows.
 - `drag.lua`, `nudge.lua`: `DragMixin` and `NudgeMixin`, the gestures.
-- `input.lua`: `InputMixin`. Turns the keys and every drag frame's mouse into
-  shell intents, and draws the tooltip that names them.
-- `helpDialog.lua`: `HelpDialogMixin`, how to move bars and the grid
-  settings. Its close button leaves config mode.
+- `inputHandler.lua`: `InputHandlerMixin`. Turns the keys and every drag
+  frame's mouse into shell intents, and draws the tooltip that names them.
+- `dialog.lua`: `DialogMixin`, config mode's own window: the grid, Sticky
+  Bars and Linked Opacity settings, with how to move bars in its title's
+  tooltip. Its close button leaves config mode.
 - `shell.lua`: `ShellMixin`, the root frame's. Owns everything else, the
   state, the gesture, the snapshots and drag frames, and the refresh.
 
@@ -56,9 +57,9 @@ DominosConfigMode       on UIParent, draws nothing (Shell)
 ├─ Backdrop             BACKGROUND, the shade and its fades (Backdrop)
 │  └─ Grid              fades with the backdrop (AlignmentGrid)
 └─ Overlay              shown while active and a layout is loaded
-   ├─ Keyboard          gets every key while shown (Input)
+   ├─ InputHandler      gets every key while shown (InputHandler)
    ├─ SnapGuides        guide lines, Target, Feedback (SnapGuides)
-   ├─ HelpDialog        (HelpDialog)
+   ├─ Dialog            (Dialog)
    └─ drag frames       pooled by the shell, one per bar (DragFrame)
 ```
 
@@ -72,7 +73,7 @@ everything on it sets its own strata.
 - Only the shell writes its state. A gesture writes only itself and the bar
   it's moving.
 - At most one gesture. Starting one finishes the one going.
-- Input calls shell intents and never reads the state.
+- The input handler calls shell intents and never reads the state.
 - Views (drag frames, snap guides, backdrop, grid) draw what they're handed
   and never know the shell.
 - Painters depend on nothing, pure modules only on pure modules.
@@ -114,7 +115,7 @@ never know config mode exists.
 The config mode callbacks: `CONFIG_MODE_ENABLED` / `DISABLED`,
 `LAYOUT_LOADED` / `UNLOADED` (a profile switch), `CONTEXT_MENU_SHOWN` /
 `HIDDEN`, and `ALIGNMENT_GRID_ENABLED` / `SPACING_CHANGED` for the grid and
-the help dialog.
+the dialog.
 
 ## The loop
 
@@ -200,7 +201,7 @@ there; it needs no lifetime of its own.
 
 ## Keys and escape
 
-The keyboard frame asks the shell about every key down: a gesture going gets
+The input handler asks the shell about every key down: a gesture going gets
 it, otherwise a nudge key starts a nudge, then escape. Unused keys pass
 through to the game. Key ups always pass through, or the game could miss one
 for a key it saw go down and keep moving.
@@ -208,9 +209,9 @@ for a key it saw go down and keep moving.
 Escape closes the bar menu opened last, and with none open, config mode
 (`CloseTopLayer`). Config mode does this itself, rather than through the game
 menu's escape handling: that would run our code inside Blizzard's, and on
-classic it can't close a menu before the help dialog (`CloseSpecialWindows`
-hides every special frame at once). So neither the menus nor the help dialog
-are special frames. Escape mid drag drops the bar, as locking does.
+classic it can't close a menu before the dialog (`CloseSpecialWindows` hides
+every special frame at once). So neither the menus nor the dialog are special
+frames. Escape mid drag drops the bar, as locking does.
 
 ## Bar snapshots
 

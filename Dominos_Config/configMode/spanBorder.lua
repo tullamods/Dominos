@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Span Border - an outline just inside its parent, left out over the spans
--- it's given, such as where docked bars touch. made with
--- CreateAndInitFromMixin(SpanBorderMixin, parent)
+-- Span Border - An outline with gaps where other bars touch it
 --------------------------------------------------------------------------------
 
 local AddonName, Addon = ...

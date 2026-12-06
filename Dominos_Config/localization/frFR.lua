@@ -43,6 +43,7 @@ L.EnterConfigMode = 'Configuration...'
 L.ActionBarSettings = 'R\195\169glages barre d\'action %d'
 L.ShowTooltips = 'Montrer infobulles des boutons'
 L.ShowMinimapButton = 'Montrer le bouton Minimap'
+L.StickyBars = 'Barres autocollantes'
 
 L.Width = 'Largeur'
 L.Height = 'Hauteur'

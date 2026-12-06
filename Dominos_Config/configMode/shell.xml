@@ -12,8 +12,8 @@
 	<Script file="snapGuides.lua"/>
 	<Script file="drag.lua"/>
 	<Script file="nudge.lua"/>
-	<Script file="input.lua"/>
-	<Script file="helpDialog.lua"/>
+	<Script file="inputHandler.lua"/>
+	<Script file="dialog.lua"/>
 	<Script file="shell.lua"/>
 
 	<!-- shown bars' captions sit on a soft backing, so the shadow is enough -->
@@ -41,6 +41,19 @@
 			<OnLoad method="OnLoad"/>
 		</Scripts>
 	</Button>
+
+	<!-- a check box on the dialog. the label's inside it, so it loads with it -->
+	<CheckButton name="DominosConfigModeDialogCheckTemplate" inherits="UICheckButtonTemplate" virtual="true">
+		<Layers>
+			<Layer level="ARTWORK">
+				<FontString parentKey="Label" inherits="GameFontHighlightMedium">
+					<Anchors>
+						<Anchor point="LEFT" relativePoint="RIGHT" x="4" y="0"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+	</CheckButton>
 
 	<Frame name="DominosConfigMode" parent="UIParent" setAllPoints="true" frameStrata="BACKGROUND" mixin="DominosConfigModeShellMixin">
 		<Frames>
@@ -86,7 +99,7 @@
 				<Frames>
 					<!-- every key while config mode's shown. the shell uses nudge keys and
 					     escape, and the rest pass through -->
-					<Frame parentKey="Keyboard" setAllPoints="true" enableKeyboard="true" mixin="DominosConfigModeInputMixin">
+					<Frame parentKey="InputHandler" setAllPoints="true" enableKeyboard="true" mixin="DominosConfigModeInputHandlerMixin">
 						<Scripts>
 							<OnLoad method="OnLoad"/>
 							<OnKeyDown method="OnKeyDown"/>
@@ -104,28 +117,16 @@
 						</Scripts>
 					</Frame>
 
-					<Frame parentKey="HelpDialog" inherits="VerticalLayoutFrame" frameStrata="FULLSCREEN_DIALOG" enableMouse="true" movable="true" clampedToScreen="true" registerForDrag="LeftButton" mixin="DominosConfigModeHelpDialogMixin">
-						<Size x="396" y="120"/>
+					<Frame parentKey="Dialog" inherits="VerticalLayoutFrame" frameStrata="FULLSCREEN_DIALOG" enableMouse="true" movable="true" clampedToScreen="true" registerForDrag="LeftButton" mixin="DominosConfigModeDialogMixin">
+						<Size x="396"/>
 						<KeyValues>
 							<KeyValue key="minimumWidth" value="360" type="number"/>
-							<KeyValue key="minimumHeight" value="120" type="number"/>
 							<KeyValue key="topPadding" value="36" type="number"/>
 							<KeyValue key="bottomPadding" value="18" type="number"/>
 							<KeyValue key="leftPadding" value="18" type="number"/>
 							<KeyValue key="rightPadding" value="18" type="number"/>
-							<KeyValue key="spacing" value="10" type="number"/>
+							<KeyValue key="spacing" value="0" type="number"/>
 						</KeyValues>
-						<Layers>
-							<Layer level="ARTWORK">
-								<FontString parentKey="Description" inherits="GameFontHighlight" justifyH="LEFT" justifyV="TOP">
-									<Size x="360"/>
-									<KeyValues>
-										<KeyValue key="layoutIndex" value="1" type="number"/>
-										<KeyValue key="expand" value="true" type="boolean"/>
-									</KeyValues>
-								</FontString>
-							</Layer>
-						</Layers>
 						<Frames>
 							<Frame parentKey="Border" inherits="DialogBorderTemplate">
 								<KeyValues>
@@ -148,22 +149,13 @@
 							<Frame parentKey="GridRow">
 								<Size x="360" y="32"/>
 								<KeyValues>
-									<KeyValue key="layoutIndex" value="2" type="number"/>
+									<KeyValue key="layoutIndex" value="1" type="number"/>
 								</KeyValues>
 								<Frames>
-									<CheckButton parentKey="GridCheck" inherits="UICheckButtonTemplate">
+									<CheckButton parentKey="GridCheck" inherits="DominosConfigModeDialogCheckTemplate">
 										<Anchors>
 											<Anchor point="LEFT"/>
 										</Anchors>
-										<Layers>
-											<Layer level="ARTWORK">
-												<FontString parentKey="Label" inherits="GameFontHighlightMedium">
-													<Anchors>
-														<Anchor point="LEFT" relativePoint="RIGHT" x="4" y="0"/>
-													</Anchors>
-												</FontString>
-											</Layer>
-										</Layers>
 									</CheckButton>
 									<Frame parentKey="GridSpacing" inherits="MinimalSliderWithSteppersTemplate">
 										<Size x="170" y="32"/>
@@ -173,6 +165,16 @@
 									</Frame>
 								</Frames>
 							</Frame>
+							<CheckButton parentKey="StickyCheck" inherits="DominosConfigModeDialogCheckTemplate">
+								<KeyValues>
+									<KeyValue key="layoutIndex" value="2" type="number"/>
+								</KeyValues>
+							</CheckButton>
+							<CheckButton parentKey="LinkedOpacityCheck" inherits="DominosConfigModeDialogCheckTemplate">
+								<KeyValues>
+									<KeyValue key="layoutIndex" value="3" type="number"/>
+								</KeyValues>
+							</CheckButton>
 						</Frames>
 						<Scripts>
 							<OnLoad method="OnLoad"/>

@@ -24,6 +24,7 @@ L.EnterBindingMode = 'Assegna tasto...'
 L.EnterConfigMode = 'Configura le barre...'
 L.ShowTooltips = 'Mostra informazioni nelle barre'
 L.ShowMinimapButton = 'Mostra sulla minimappa'
+L.StickyBars = 'Barre appiccicose'
 L.LinkedOpacity = "Le barre attaccate ereditano l'opacità"
 L.ClickThrough = 'Ignora il passaggio del mouse'
 L.ShowOverrideUI = 'Sostituisci con la barra azioni Blizzard'

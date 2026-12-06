@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Snap Guides - what a drag shows (SnapGuides in shell.xml): where the bar
--- would land, the lines it would snap to, and the bar it would dock to. drawn
--- as the cursor moves, outside the shell's refresh
+-- Snap Guides - Guidelines showing what a bar will snap to
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

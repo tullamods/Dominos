@@ -1,7 +1,5 @@
 --------------------------------------------------------------------------------
--- Backdrop - darkens the screen while config mode's up (Backdrop in
--- shell.xml), and holds the alignment grid. the only thing that fades, so
--- nothing that repaints can go on it (see README.md)
+-- Backdrop - Darkens the screen behind config mode
 --------------------------------------------------------------------------------
 
 local _, Addon = ...

@@ -1,12 +1,11 @@
 --------------------------------------------------------------------------------
--- Snap - where a moving bar snaps to: another bar, or a line from
--- AlignmentGrid. everything is in screen pixels, from the screen's bottom left
---
--- rects are tables with left, bottom, width and height
+-- Snap - Where a moving bar would land
 --------------------------------------------------------------------------------
 
 local _, Addon = ...
 
+-- everything's in screen pixels, from the screen's bottom left. rects are
+-- tables with left, bottom, width and height
 local Snap = {}
 
 -- how near an edge has to come to a line, or to a bar it sits against, to

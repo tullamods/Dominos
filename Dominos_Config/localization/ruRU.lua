@@ -33,6 +33,7 @@ L.EnterConfigMode = 'Настройка панелей...'
 L.ActionBarSettings = 'Быстрая панель %d: настройки'
 L.ShowTooltips = 'Показать подсказки'
 L.ShowMinimapButton = 'Показать иконку на миникарте'
+L.StickyBars = 'Липкие панели'
 
 --totems
 L.ShowTotems = 'Показать тотемы'
