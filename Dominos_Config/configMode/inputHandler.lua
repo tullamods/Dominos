@@ -171,29 +171,27 @@ end
 -- it too
 function InputHandlerMixin:OnDragFrameEnter(dragFrame)
     self.shell:SetHovered(dragFrame.bar)
-
-    GameTooltip:SetOwner(dragFrame, 'ANCHOR_LEFT')
-    self:UpdateTooltip(dragFrame)
+    self:UpdateTooltipShown(dragFrame, true)
 end
 
 function InputHandlerMixin:OnDragFrameLeave(dragFrame)
-    if GameTooltip:IsOwned(dragFrame) then
-        GameTooltip:Hide()
-    end
-
+    self:UpdateTooltipShown(dragFrame, false)
     self.shell:ClearHovered(dragFrame.bar)
 end
 
 function InputHandlerMixin:OnDragFrameMouseDown(dragFrame, button)
     if button == 'LeftButton' and not self:IsMenuClick() then
         self.shell:StartDrag(dragFrame.bar)
+        self:UpdateTooltipShown(dragFrame, true)
     end
 end
 
--- only the button that starts a drag ends it
-function InputHandlerMixin:OnDragFrameMouseUp(_, button)
-    if button == 'LeftButton' then
+-- only the button that starts a drag ends it. the drop can snap the bar out
+-- from under the cursor
+function InputHandlerMixin:OnDragFrameMouseUp(dragFrame, button)
+    if button == 'LeftButton' and self.shell:IsDragging() then
         self.shell:StopDrag()
+        self:UpdateTooltipShown(dragFrame, dragFrame:IsMouseOver())
     end
 end
 
@@ -213,6 +211,17 @@ end
 -- no <> around each: there are too many lines. the alternatives are in the
 -- dialog's title tooltip
 --------------------------------------------------------------------------------
+
+-- hidden mid drag: its lines are about everything but the drag, and the snap
+-- guides show where the bar lands
+function InputHandlerMixin:UpdateTooltipShown(dragFrame, hovered)
+    if hovered and not self.shell:IsDragging() then
+        GameTooltip:SetOwner(dragFrame, 'ANCHOR_LEFT')
+        self:UpdateTooltip(dragFrame)
+    elseif GameTooltip:IsOwned(dragFrame) then
+        GameTooltip:Hide()
+    end
+end
 
 function InputHandlerMixin:UpdateTooltip(dragFrame)
     local tooltip = GameTooltip

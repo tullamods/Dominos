@@ -34,9 +34,6 @@ local DRAG_FRAME_STYLES = {
     }
 }
 
--- feedback reads the same on every bar, hidden ones included
-local FEEDBACK_FONT = 'DominosConfigModeFeedbackFont'
-
 local BORDER_PIXELS = 1
 local BORDER_GROUPED_PIXELS = 2
 local BORDER_HIGHLIGHT_EXTRA_PIXELS = 1
@@ -110,7 +107,13 @@ function DragFrameMixin:RenderCaption(barSnapshot, style)
     local caption = self.caption
 
     if barSnapshot.feedbackText then
-        caption:Paint(barSnapshot.feedbackText, nil, FEEDBACK_FONT, true, barSnapshot.width)
+        caption:PaintFeedback(
+            barSnapshot.feedbackText,
+            barSnapshot.left,
+            barSnapshot.bottom,
+            barSnapshot.width,
+            barSnapshot.height
+        )
     elseif barSnapshot.selected or barSnapshot.dragged then
         caption:Clear()
     else

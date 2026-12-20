@@ -12,9 +12,6 @@ local TARGET_BORDER_PIXELS = 2
 local TARGET_BORDER_COLOR = CreateColor(1, 0, 0, 1)
 local NO_SPANS = { TOP = {}, BOTTOM = {}, LEFT = {}, RIGHT = {} }
 
--- the drag's position reads like feedback on a bar
-local FEEDBACK_FONT = 'DominosConfigModeFeedbackFont'
-
 local SnapGuidesMixin = {}
 
 -- Target and Feedback are its children, so they follow its strata and level
@@ -33,13 +30,14 @@ function SnapGuidesMixin:OnLoad()
 end
 
 -- dragged: the bar's snapshot. snap: from Snap:Solve, or nothing. text: where
--- it would land
-function SnapGuidesMixin:ShowDrag(dragged, snap, text)
+-- it would land. rect: the bar's now, in pixels, as the snapshot's goes stale
+-- while dragging
+function SnapGuidesMixin:ShowDrag(dragged, snap, text, rect)
     local feedback = self.Feedback
 
     feedback:ClearAllPoints()
     feedback:SetAllPoints(dragged.bar)
-    self.feedbackCaption:Paint(text, nil, FEEDBACK_FONT, true, dragged.width)
+    self.feedbackCaption:PaintFeedback(text, rect.left, rect.bottom, rect.width, rect.height)
 
     self:ShowSnap(snap)
     self:Show()

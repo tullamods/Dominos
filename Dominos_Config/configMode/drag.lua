@@ -38,8 +38,15 @@ function DragMixin:Init(barSnapshot, barSnapshots, snapGuides, shell)
 
     self.targets = Addon.BarSnapshots:GetDragTargets(barSnapshots, barSnapshot)
     self:LoadSnapLines()
-    self.rect = {}
     self.snap = {}
+
+    -- the bar's, read as it moves
+    self.rect = {
+        left = barSnapshot.left,
+        bottom = barSnapshot.bottom,
+        width = barSnapshot.width,
+        height = barSnapshot.height
+    }
 
     bar:StartMoving()
 end
@@ -66,9 +73,11 @@ function DragMixin:Update()
         self.shell:MarkDirty()
     end
 
+    self:ReadRect()
+
     local snap = self:GetSnap()
 
-    self.snapGuides:ShowDrag(self.barSnapshot, snap, self:GetPositionText(snap))
+    self.snapGuides:ShowDrag(self.barSnapshot, snap, self:GetPositionText(snap), self.rect)
 end
 
 -- StopMovingOrSizing re-anchors even a bar that was only clicked, so that
@@ -80,6 +89,7 @@ function DragMixin:Finish()
     bar:StopMovingOrSizing()
 
     if self:HasMoved() then
+        self:ReadRect()
         bar:Place(self:GetSnap())
         self.shell:ShowFeedback(bar, Addon:GetBarPositionText(bar))
     else
@@ -112,12 +122,8 @@ function DragMixin:LoadSnapLines()
     end
 end
 
--- where the bar would snap to, or nothing to drop it where it is
-function DragMixin:GetSnap()
-    if not ParentAddon:Sticky() or Addon.InputHandlerMixin:IsSkipSnapHeld() then
-        return
-    end
-
+-- a bar with no rect for a frame keeps its last one
+function DragMixin:ReadRect()
     local left, bottom, width, height = self.bar:GetPixelRect()
     if not left then
         return
@@ -129,9 +135,16 @@ function DragMixin:GetSnap()
     rect.bottom = bottom
     rect.width = width
     rect.height = height
+end
+
+-- where the rect would snap to, or nothing to drop it where it is
+function DragMixin:GetSnap()
+    if not ParentAddon:Sticky() or Addon.InputHandlerMixin:IsSkipSnapHeld() then
+        return
+    end
 
     return Addon.Snap:Solve(
-        rect,
+        self.rect,
         self.targets,
         self.screenLines,
         self.gridLines,
@@ -140,8 +153,7 @@ function DragMixin:GetSnap()
     )
 end
 
--- where it would land, from the screen's top left. a snap comes from
--- GetSnap, which read the bar's rect
+-- where it would land, from the screen's top left
 function DragMixin:GetPositionText(snap)
     local bar = self.bar
 
