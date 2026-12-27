@@ -27,7 +27,7 @@ Migrations[2] = function(sv)
     end
 end
 
--- 3: action bars use action slot addresses (core/addressMap.lua), and bar count
+-- 3: action bars use action slot addresses (core/actionSlotMap.lua), and bar count
 -- and length are saved separately. Paging becomes address offsets. With 12
 -- buttons per bar (13 or 14 bars, nearly everyone), bars are renumbered so that
 -- each keeps the slots it had. Otherwise, the player is told

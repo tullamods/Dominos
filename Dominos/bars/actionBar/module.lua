@@ -129,7 +129,7 @@ local BOUND_BUTTON_IDS = { { 13, 24 }, { 73, 132 } }
 local function updateBindingNames()
     for _, ids in ipairs(BOUND_BUTTON_IDS) do
         for id = ids[1], ids[2] do
-            local name = Addon:GetButtonName(Addon.AddressMap:GetAddress(id))
+            local name = Addon.ActionSlotMap:GetAddressName(Addon.ActionSlotMap:GetAddress(id))
 
             _G[('BINDING_NAME_CLICK %sActionButton%d:HOTKEY'):format(AddonName, id)] = name
         end
@@ -246,13 +246,13 @@ end
 -- Address Lookups
 --------------------------------------------------------------------------------
 
--- the bar whose base covers an address, and the button's place in it
+-- the bar whose base covers an address
 function Addon:GetBarAt(address)
     for _, bar in ipairs(ActionBarsModule.active or {}) do
         local index = address - bar:GetBaseOffset()
 
         if index >= 1 and index <= bar:MaxLength() then
-            return bar, index
+            return bar
         end
     end
 end
@@ -275,15 +275,4 @@ function Addon:GetPagingBars(address)
     end
 
     return paging
-end
-
--- "Action Bar 9 Button 1", or "Bonus Bar 1 Slot 1" when no bar is there
-function Addon:GetButtonName(address)
-    local bar, index = self:GetBarAt(address)
-
-    if bar then
-        return L.BarButton:format(bar:GetDisplayName(), index)
-    end
-
-    return self.AddressMap:GetAddressName(address)
 end

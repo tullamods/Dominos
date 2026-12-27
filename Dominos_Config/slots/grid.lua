@@ -1,5 +1,5 @@
--- A scrollable grid of action slots, laid out from the address map's regions,
--- in address order. It shows slots and their tooltips: whoever uses it decides
+-- A scrollable grid of action slots, laid out from the action slot map's regions, in
+-- address order. It shows slots and their tooltips: whoever uses it decides
 -- what hovering, clicking and dragging a cell does, and how cells are colored.
 --
 -- Hooks, set on the grid:
@@ -43,85 +43,44 @@ local GetActionTexture = C_ActionBar and C_ActionBar.GetActionTexture or GetActi
 --------------------------------------------------------------------------------
 
 -- the flat list the scroll box lays out:
---   { text, font, height }  a header or row label, a full line
+--   { text, font, height }  a header or region label, a full line
 --   { address, slot }       a cell
 --   { cells }               a group of cells, wrapped as a whole
 
-local function cellsOf(address, size)
-    local AddressMap = ParentAddon.AddressMap
-    local cells = {}
-
-    for i = address, address + size - 1 do
-        cells[#cells + 1] = { address = i, slot = AddressMap:GetSlot(i) }
-    end
-
-    return cells
-end
-
-local function buildElements(rowLength)
-    local regions = ParentAddon.AddressMap:GetRegions()
+local function buildElements(regions)
+    local ActionSlotMap = ParentAddon.ActionSlotMap
     local elements = {}
+    local section
 
-    local function add(element)
-        elements[#elements + 1] = element
+    local function addText(text, font, height)
+        elements[#elements + 1] = { text = text, font = font, height = height }
     end
 
-    local function addHeader(text)
-        local spacing = #elements > 0 and SECTION_SPACING or 0
-
-        add { text = text, font = 'GameFontNormal', height = HEADER_HEIGHT + spacing }
-    end
-
-    local function addLabel(text)
-        add { text = text, font = 'GameFontHighlightSmall', height = LABEL_HEIGHT + ROW_SPACING }
-    end
-
-    local function addCells(address, size)
-        for _, cell in ipairs(cellsOf(address, size)) do
-            add(cell)
-        end
-    end
-
-    local function addGroup(region)
-        add { cells = cellsOf(region.address, region.size) }
-    end
-
-    -- a row is its label, then its cells, or its children's cells as groups
-    local function addRow(region)
-        addLabel(region.label)
-
-        if region.children then
-            for _, child in ipairs(region.children) do
-                addGroup(child)
-            end
-        else
-            addCells(region.address, region.size)
-        end
-    end
-
-    -- each top level region is a section, and its children are rows. a
-    -- section that's a region of its own (a gamepad page) shows its loose
-    -- addresses (the no modifier D-pad) first, unlabeled
     for _, region in ipairs(regions) do
-        if region.available and not region.parent then
-            addHeader(region.name)
+        if region.section ~= section then
+            local spacing = section and SECTION_SPACING or 0
+            section = region.section
 
-            if region.children then
-                for _, child in ipairs(region.children) do
-                    if child.available then
-                        if region.section or child.children then
-                            addRow(child)
-                        else
-                            addGroup(child)
-                        end
-                    end
-                end
+            addText(section, 'GameFontNormal', HEADER_HEIGHT + spacing)
+        end
+
+        if region.label then
+            addText(region.label, 'GameFontHighlightSmall', LABEL_HEIGHT + ROW_SPACING)
+        end
+
+        local group
+
+        for i = 0, region.length - 1 do
+            local address = region.start + i
+            local cell = { address = address, slot = ActionSlotMap:GetSlot(address) }
+
+            if not region.groupSize then
+                elements[#elements + 1] = cell
+            elseif i % region.groupSize == 0 then
+                group = { cell }
+                elements[#elements + 1] = { cells = group }
             else
-                -- Unused, in rows the length of the player's bars
-                for address = region.address, region.address + region.size - 1, rowLength do
-                    addLabel(ParentAddon.AddressMap:GetName(address))
-                    addCells(address, math.min(rowLength, region.address + region.size - address))
-                end
+                group[#group + 1] = cell
             end
         end
     end
@@ -129,16 +88,15 @@ local function buildElements(rowLength)
     return elements
 end
 
--- the regions are fixed at load, so the elements only change with bar length.
--- shared by every grid: don't modify
-local elementsCache, elementsLength
+-- rebuilt with the regions. shared by every grid: don't modify
+local elementsCache, elementsRegions
 
 local function getElements()
-    local rowLength = ParentAddon:GetActionBarLength()
+    local regions = ParentAddon.ActionSlotMap:GetRegions()
 
-    if rowLength ~= elementsLength then
-        elementsCache = buildElements(rowLength)
-        elementsLength = rowLength
+    if regions ~= elementsRegions then
+        elementsCache = buildElements(regions)
+        elementsRegions = regions
     end
 
     return elementsCache
@@ -180,7 +138,7 @@ local function cell_OnEnter(cell)
     local grid = cell.grid
 
     tooltip:SetOwner(cell, 'ANCHOR_RIGHT')
-    tooltip:SetText(ParentAddon:GetButtonName(cell.address))
+    tooltip:SetText(ParentAddon.ActionSlotMap:GetAddressName(cell.address))
 
     addPagingLines(tooltip, cell.address)
 
@@ -369,8 +327,8 @@ end
 
 local GridMixin = {}
 
--- lays out the regions for the current bar length, and rereads every cell.
--- only rebuilds the layout when the length changed
+-- lays out the regions, and rereads every cell. only rebuilds the layout when the
+-- regions changed
 function GridMixin:Refresh()
     local elements = getElements()
 

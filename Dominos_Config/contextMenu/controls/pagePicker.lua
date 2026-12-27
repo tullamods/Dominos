@@ -7,16 +7,16 @@ local _, Addon = ...
 local ParentAddon = Addon:GetParent()
 local L = Addon:GetLocale()
 
--- "Unset", "Bonus Bar 1", or "Bonus Bar 1 (unavailable)"
+-- "Unset", "Action Bar 10", or "Totems (unavailable)"
 local function describe(offset)
     if offset == nil then
         return L.PagingUnset
     end
 
-    local AddressMap = ParentAddon.AddressMap
-    local name = AddressMap:GetName(offset + 1)
+    local ActionSlotMap = ParentAddon.ActionSlotMap
+    local name = ActionSlotMap:GetRegionName(offset + 1)
 
-    if AddressMap:GetSlot(offset + 1) == 0 then
+    if ActionSlotMap:GetSlot(offset + 1) == 0 then
         return L.PagingUnavailable:format(name)
     end
 

@@ -6,6 +6,15 @@
 > settings before upgrading just in case. You also need to restart WoW, 
 > otherwise you'll see a Bindings_Mainline.xml not found error.
 
+## 12.2.1
+
+* Action Book regions now show Dominos action bar names when there's a bar that 
+  would cover a region
+* Action Book totem slots now display in the proper order
+* Bar tooltips are now hidden when dragging a bar so that they're easier to see
+* Bar coords now show outside of small bars when dragging
+* Updated TOCs for 12.2.0 and 1.16.2
+
 ## 12.2.0
 
 ### Configuration Mode

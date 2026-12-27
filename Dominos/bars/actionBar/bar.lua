@@ -75,7 +75,7 @@ ActionBar.mainBarPaging = {
         local paging = {}
 
         for stateId, page in pairs(getMainBarPages(class)) do
-            paging[stateId] = Addon.AddressMap:GetAddress((page - 1) * NUM_ACTIONBAR_BUTTONS + 1) - 1
+            paging[stateId] = Addon.ActionSlotMap:GetAddress((page - 1) * NUM_ACTIONBAR_BUTTONS + 1) - 1
         end
 
         t[class] = paging
@@ -142,7 +142,7 @@ end
 -- named after their default address's slot, so Blizzard keybinds follow them.
 -- ids skip page 12 (totems), which bars never rest on
 function ActionBar:AcquireButton(index)
-    local slot = Addon.AddressMap:GetSlot(self:GetBaseOffset() + index)
+    local slot = Addon.ActionSlotMap:GetSlot(self:GetBaseOffset() + index)
     local id = slot <= 132 and slot or slot - 12
 
     local button = Addon.ActionButtons:GetOrCreateActionButton(id, self)
@@ -250,12 +250,12 @@ end
 -- every action a button can show: base, each paged state, and override
 function ActionBar:UpdateButtonActions(button)
     local index = button:GetAttribute('index')
-    local AddressMap = Addon.AddressMap
+    local ActionSlotMap = Addon.ActionSlotMap
 
-    button:SetAttributeNoHandler('action-base', AddressMap:GetSlot(self:GetBaseOffset() + index))
+    button:SetAttributeNoHandler('action-base', ActionSlotMap:GetSlot(self:GetBaseOffset() + index))
 
     for stateId, offset in pairs(self.paging) do
-        button:SetAttributeNoHandler('action-' .. stateId, AddressMap:GetSlot(offset + index))
+        button:SetAttributeNoHandler('action-' .. stateId, ActionSlotMap:GetSlot(offset + index))
     end
 
     -- normally written by secure code when the override page changes

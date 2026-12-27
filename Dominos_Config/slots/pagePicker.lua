@@ -40,15 +40,15 @@ end
 -- whether the bar can start at an address: 'valid', 'invalid', or 'partial'
 -- when the run crosses addresses that can't hold actions
 local function getStartStatus(address)
-    local AddressMap = ParentAddon.AddressMap
+    local ActionSlotMap = ParentAddon.ActionSlotMap
     local last = address + getBar():NumButtons() - 1
 
-    if AddressMap:GetSlot(address) == 0 or last > AddressMap:GetNumAddresses() then
+    if ActionSlotMap:GetSlot(address) == 0 or last > ActionSlotMap:GetNumAddresses() then
         return 'invalid'
     end
 
     for i = address + 1, last do
-        if AddressMap:GetSlot(i) == 0 then
+        if ActionSlotMap:GetSlot(i) == 0 then
             return 'partial'
         end
     end
