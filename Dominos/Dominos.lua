@@ -17,7 +17,9 @@ Addon.ACTION_BUTTON_COUNT = 14 * NUM_ACTIONBAR_BUTTONS
 
 -- see https://warcraft.wiki.gg/wiki/WOW_PROJECT_ID
 local GAME_TYPE
-if WOW_PROJECT_ID == WOW_PROJECT_MAINLINE then
+if type(GetGameType) == 'function' then
+    GAME_TYPE = GetGameType()
+elseif WOW_PROJECT_ID == WOW_PROJECT_MAINLINE then
     GAME_TYPE = 'standard'
 elseif WOW_PROJECT_ID == WOW_PROJECT_CAMELOT then
     GAME_TYPE = 'forever'
